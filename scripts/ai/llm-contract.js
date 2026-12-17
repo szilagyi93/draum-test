@@ -41,10 +41,7 @@ export function validateProposal(raw, limits = {}) {
     intent = INTENTS.includes(raw.intent) ? raw.intent : 'none';
   }
 
-  // accepted / reason are optional metadata: coerce rather than reject, so a
-  // slightly malformed field never discards an otherwise valid speech + actions.
-  let accepted = true;
-  if (raw.accepted != null) accepted = typeof raw.accepted === 'boolean' ? raw.accepted : Boolean(raw.accepted);
+  const accepted = !['refuse', 'disagree', 'clarify'].includes(intent) && (raw.accepted === undefined || raw.accepted === true);
 
   const actions = [];
   if (raw.actions !== undefined) {

@@ -139,7 +139,7 @@ export class InferenceQueue {
       const activeRank = PRIORITY_RANK[this.active.request.priority];
       const sameNpc = this.active.request.npcId === npcId;
       if ((sameNpc && rank <= activeRank) || activeRank > rank) {
-        this._cancelActive();
+        this._cancelActive(false); // enqueue the player before pumping lower tiers
       }
     }
 
@@ -149,6 +149,7 @@ export class InferenceQueue {
       npcId,
       priority,
       messages: opts.messages,
+      albMessages: opts.albMessages,
       onToken: opts.onToken,
       maxTokens: opts.maxTokens,
       temperature: opts.temperature,
@@ -173,13 +174,16 @@ export class InferenceQueue {
     };
     request.handle = handle;
 
-    // bounded queue: drop the oldest background request when full
+    // Never evict a higher priority request for a lower one.
     if (this.queue.length >= config.queueMax) {
-      const idx = this.queue.findIndex((r) => r.priority === 'background');
-      const drop = idx >= 0 ? idx : 0;
-      const dropped = this.queue.splice(drop, 1)[0];
       this.stats.dropped++;
-      dropped.reject(new Error('queue overflow'));
+      const last = this.queue[this.queue.length - 1];
+      if (!last || PRIORITY_RANK[last.priority] < rank) {
+        request.resolve(null);
+        return handle;
+      }
+      const idx = this.queue.findIndex((r) => r.priority === last.priority);
+      this._removePending(this.queue[idx]);
     }
 
     // tiered insertion: stable within a tier, higher tier always ahead
@@ -209,6 +213,8 @@ export class InferenceQueue {
     const token = request.token;
     let firstTokenAt = null;
     const handle = this.client.chat(request.messages, {
+      priority: request.priority,
+      albMessages: request.albMessages,
       onToken: (t) => {
         if (firstTokenAt == null) firstTokenAt = this._now();
         request.onToken?.(t);
@@ -262,7 +268,7 @@ export class InferenceQueue {
     }
   }
 
-  _cancelActive() {
+  _cancelActive(pump = true) {
     const { request, handle } = this.active;
     this.active = null;
     this.stats.cancelled++;
@@ -272,7 +278,7 @@ export class InferenceQueue {
       /* ignore */
     }
     request.resolve(null); // cancellation is not an error the player sees
-    this.pump();
+    if (pump) this.pump();
   }
 
   _removePending(request) {

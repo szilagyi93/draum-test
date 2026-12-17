@@ -10,6 +10,7 @@
 // mistaken for the real model.
 
 import { config, PROVIDER } from './config.js';
+import { extractJson, validateProposal } from './llm-contract.js';
 import { CancelledError } from './mock-llm.js';
 
 /** A cancellation handle shared between the queue and the transport. */
@@ -115,6 +116,61 @@ export class LlmClient {
       return { ...h, providerName: PROVIDER.MOCK };
     }
 
+    if (config.freeAlbEnabled && ['npc', 'background'].includes(opts.priority) &&
+        opts.albMessages?.length && !this.useMock) {
+      return this._freeTurn(messages, opts);
+    }
+    return this._localTurn(messages, opts);
+  }
+
+  // This gateway must enforce free-only routing server-side. Buffer the whole
+  // turn so that retries cannot replay any visible speech or game action.
+  _freeTurn(messages, opts) {
+    const xhr = new XMLHttpRequest();
+    let local;
+    let cancelled = false;
+    const turn = { providerName: 'free-alb' };
+    const response = new Promise((resolve, reject) => {
+      xhr.open('POST', 'http://127.0.0.1:8090/v1/chat/completions');
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 8000;
+      const fail = () => reject(new Error('free gateway unavailable'));
+      xhr.onerror = xhr.ontimeout = xhr.onabort = fail;
+      xhr.onload = () => {
+        if (xhr.status !== 200) return fail();
+        try {
+          const choice = JSON.parse(xhr.responseText).choices[0];
+          const value = choice.message.content;
+          if (choice.finish_reason !== 'stop' || choice.message.tool_calls?.length ||
+              typeof value !== 'string' || !validateProposal(extractJson(value), {}).ok) return fail();
+          resolve(value);
+        } catch { fail(); }
+      };
+      xhr.send(JSON.stringify({
+        model: 'free-only', stream: false, messages: opts.albMessages,
+        max_tokens: opts.maxTokens || config.maxTokens,
+        temperature: opts.temperature ?? config.temperature,
+      }));
+    });
+    turn.cancel = () => {
+      cancelled = true;
+      if (local) local.cancel();
+      else xhr.abort();
+    };
+    opts.signal?.onCancel(turn.cancel);
+    turn.result = response.catch(() => {
+      if (cancelled) throw new CancelledError();
+      local = this._localTurn(messages, opts);
+      turn.providerName = local.providerName;
+      return local.result;
+    }).then(value => {
+      if (cancelled) throw new CancelledError();
+      return value;
+    });
+    return turn;
+  }
+
+  _localTurn(messages, opts) {
     const xhr = new XMLHttpRequest();
     const url = config.proxyUrl + '/chat';
     xhr.open('POST', url);
@@ -128,6 +184,7 @@ export class LlmClient {
     let finishReason = null;
 
     const processLine = (line) => {
+      if (settled || xhr.status >= 400) return;
       line = line.replace(/\r$/, '');
       if (!line.startsWith('data:')) return; // comments / keep-alives / blanks
       const payload = line.slice(5).trim();
@@ -194,9 +251,7 @@ export class LlmClient {
       }
       if (!settled) {
         settled = true;
-        // finished without an explicit done event: hand back what we have
-        if (fullText) resolve(fullText);
-        else reject(new Error(this.lastError || 'empty response'));
+        reject(new Error('incomplete proxy stream'));
       }
     };
     xhr.onerror = () => {

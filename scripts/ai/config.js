@@ -6,6 +6,8 @@
 
 export const config = {
   // --- LLM backend (project-local proxy -> Basalt) ---
+  // Opt in only with a local gateway that enforces the free-only alias.
+  freeAlbEnabled: false,
   proxyUrl: 'http://127.0.0.1:8731',
   model: '', // empty = let the proxy discover it from /v1/models
   maxTokens: 500, // generation cap (covers the model's reasoning + speech)

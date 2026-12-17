@@ -1,6 +1,7 @@
 import { CharacterBody3D } from 'draum';
 import { getProfile } from './ai/npc-profiles.js';
 import { Memory } from './ai/memory.js';
+import { parseHungarianDirective, reconcileDirective } from './ai/directives.js';
 import { Navigator } from './ai/navigator.js';
 import { buildObservation, currentLocation, compass } from './ai/perception.js';
 import { stepNeeds, decideActivity, commitmentYields } from './ai/utility.js';
@@ -307,26 +308,14 @@ export class PlasmaNPC extends CharacterBody3D {
     let vx = 0;
     let vz = 0;
     if (this.mode === 'navigate') {
-      // close-range social approach: steer straight at the partner's LIVE
-      // position — the waypoint graph quantizes, and a 3 m gap must not stall
-      // a meeting the utility already decided on
-      let r = null;
-      if (this.social.active && this.social.phase === 'approach' && this.social.partner) {
-        const o = this.social.partner;
-        const dx = o.position.x - this.position.x;
-        const dz = o.position.z - this.position.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 6 && d > 0.01) {
-          const mag = this.speed * Math.min(1, d / 1.5 + 0.25);
-          r = { vx: (dx / d) * mag, vz: (dz / d) * mag, status: d <= (config.social.approachRange ?? 2.3) ? 'arrived' : 'moving' };
-        }
-      }
-      if (!r) r = this.navigator.update(dt, this.position, this.speed);
+      const r = this._currentAction?.type === 'approach_player'
+        ? this._trackPlayer(dt, true)
+        : this.navigator.update(dt, this.position, this.speed);
       vx = r.vx;
       vz = r.vz;
       this._onNavStatus(r.status);
     } else if (this.mode === 'follow') {
-      const s = this._followSteer();
+      const s = this._trackPlayer(dt, false);
       vx = s.vx;
       vz = s.vz;
     } else if (this.mode === 'wander' || this.mode === 'idle') {
@@ -401,7 +390,7 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     // social conversation progress (Iteration 5): approach arrival + turn pacing
-    if (this.social.active) this._tickSocial(dt, t);
+    if (this.social.active && !this.convo.active) this._tickSocial(dt, t);
 
     // streaming TTS: speak complete sentences as the validated speech streams
     // in — do not wait for the whole reply before synthesis starts
@@ -585,7 +574,7 @@ export class PlasmaNPC extends CharacterBody3D {
       if (pendingActivity === 'charge' && locationId) this._beginCharge(locationId);
       else {
         this._settleActivity(pendingActivity || 'idle', locationId);
-        if (commitment && commitment.kind === 'navigate') this._clearCommitment(false);
+        if (['navigate', 'approach'].includes(commitment?.kind)) this._clearCommitment(false);
       }
       return true;
     }
@@ -618,7 +607,7 @@ export class PlasmaNPC extends CharacterBody3D {
       else this._settleActivity(this._pendingActivity || 'idle', act ? act.target : null);
       this._currentAction = null;
       this._pendingActivity = null;
-      if (this._commitment && this._commitment.kind === 'navigate') this._clearCommitment(false);
+      if (['navigate', 'approach'].includes(this._commitment?.kind)) this._clearCommitment(false);
     } else if (status === 'stuck' || status === 'noroute') {
       const act = this._currentAction;
       if (this.social.active && this._commitment && this._commitment.social) {
@@ -638,18 +627,33 @@ export class PlasmaNPC extends CharacterBody3D {
     }
   }
 
-  _followSteer() {
+  _trackPlayer(dt, approach) {
     const player = this.tree.find('Player');
-    if (!player) return { vx: 0, vz: 0 };
-    const dx = player.position.x - this.position.x;
-    const dz = player.position.z - this.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d < this.followDistance) {
-      this._followStuck = 0;
-      return { vx: 0, vz: 0 };
+    const stop = { vx: 0, vz: 0, status: player ? 'arrived' : 'noroute' };
+    if (!player) return stop;
+    const p = player.position;
+    const here = this.position;
+    const distance = this._commitment?.distance ?? this.followDistance;
+    if (Math.abs(p.y - here.y) < 1.5 && Math.hypot(p.x - here.x, p.z - here.z) <= distance) {
+      this.navigator.cancel();
+      this._followReplan = 0;
+      return stop;
     }
-    const mag = this.speed * Math.min(1, (d - this.followDistance) / 1.5 + 0.35);
-    return { vx: (dx / d) * mag, vz: (dz / d) * mag };
+    this._followReplan = (this._followReplan || 0) - dt;
+    const goal = this.navigator.targetPos;
+    const moved = !goal || Math.hypot(goal.x - p.x, goal.y - p.y, goal.z - p.z) > 0.8;
+    if (this._followReplan <= 0 && (moved || this.navigator.status !== 'walking')) {
+      const status = this.navigator.setTarget(here, this._navNodeNear(p));
+      this._followReplan = status === 'noroute' ? 2 : 0.6;
+    }
+    const step = this.navigator.update(dt, here, this.speed);
+    if (approach && step.status === 'arrived') {
+      // The player has moved since we started this leg.
+      this.navigator.cancel();
+      this._followReplan = 0;
+      return { vx: 0, vz: 0, status: 'walking' };
+    }
+    return step;
   }
 
   _wanderSteer(dt) {
@@ -779,8 +783,9 @@ export class PlasmaNPC extends CharacterBody3D {
     this.memory.addConversation('player', text);
     this.convo.turnCount++;
     this._record('conversation', 'statement_player', `player: ${text}`);
-    this._noteToldPlace(text, 'the player');
-    this._request({ userMessage: text, priority: 'player', kind: 'player', epoch: this.convo.epoch });
+    const hint = parseHungarianDirective(text);
+    if (!hint) this._noteToldPlace(text, 'the player');
+    this._request({ userMessage: text, hint, priority: 'player', kind: 'player', epoch: this.convo.epoch });
   }
 
   /**
@@ -789,6 +794,7 @@ export class PlasmaNPC extends CharacterBody3D {
    * for the whole reply. The trailing fragment waits for the final response.
    */
   _pumpStreamingSpeech() {
+    if (this.convo.directive) return; // validate before voicing a commitment
     const v = this._voice();
     if (!v || !this.convo.active) return;
     const partial = extractPartialSpeech(this.convo.streamRaw);
@@ -807,6 +813,7 @@ export class PlasmaNPC extends CharacterBody3D {
   }
 
   cancelGeneration() {
+    this.convo.epoch++;
     if (this.convo.handle) {
       this.convo.handle.cancel();
       this.convo.handle = null;
@@ -836,6 +843,8 @@ export class PlasmaNPC extends CharacterBody3D {
     } else {
       const c = this._commitment;
       if (c && c.kind === 'follow') this.mode = 'follow';
+      else if (c?.kind === 'approach_npc' && c.social) this.mode = 'navigate';
+      else if (c?.kind === 'wait') this.mode = 'wait';
       else if (c && (c.kind === 'navigate' || c.kind === 'charge' || c.kind === 'approach')) this.mode = 'navigate';
       else this.mode = 'idle';
     }
@@ -844,7 +853,7 @@ export class PlasmaNPC extends CharacterBody3D {
     this._record('conversation', 'observation', `${this.profile.name} ended the conversation`);
   }
 
-  _request({ userMessage, priority, epoch, kind }) {
+  _request({ userMessage, priority, epoch, kind, hint }) {
     const b = this._ensureBrain();
     if (!b) return;
     const turnEpoch = epoch || ++this.convo.epoch;
@@ -857,11 +866,17 @@ export class PlasmaNPC extends CharacterBody3D {
     const messages = buildMessages(this.profile, {
       observationText: this._observation ? this._observation.text : '',
       memoryContext: this.memory.toContext(),
-      conversation: this.memory.recentConversation(),
+      conversation: this.memory.recentConversation().slice(0, kind === 'player' ? -1 : undefined),
       userMessage,
       clockText: this._clockLine(),
       slim: prof.slim,
     });
+    this.convo.directive = hint;
+    if (hint) {
+      messages[0].content += '\nThe player made a request in Hungarian. Reply in Hungarian, in character. ' +
+        'If willing, use intent "agree", accepted true and actions ' + JSON.stringify([hint]) +
+        '. Otherwise refuse or clarify, accepted false and actions [].';
+    }
     this.convo.streamRaw = '';
     this.convo.finalSpeech = '';
     this.convo.lastError = null;
@@ -892,11 +907,11 @@ export class PlasmaNPC extends CharacterBody3D {
     });
     this.convo.handle = handle;
     handle.promise
-      .then((text) => this._onResponse(text, priority, turnEpoch))
+      .then((text) => this._onResponse(text, priority, turnEpoch, hint))
       .catch((err) => this._onResponseError(err, priority, turnEpoch));
   }
 
-  _onResponse(text, priority, turnEpoch) {
+  _onResponse(text, priority, turnEpoch, hint) {
     // stale-response guard: a reply from a superseded turn never surfaces
     if (turnEpoch !== undefined && turnEpoch !== this.convo.epoch) return;
     this.convo.pending = false;
@@ -929,6 +944,21 @@ export class PlasmaNPC extends CharacterBody3D {
       if (!salvaged) this._record('llm', 'failure', 'no parsable proposal or speech', 'failed');
     }
 
+    if (hint) {
+      proposal = reconcileDirective(hint, proposal, raw);
+      if (proposal.actions.length) {
+        const failure = this._executeProposal(proposal);
+        if (failure) {
+          proposal.accepted = false;
+          proposal.intent = 'refuse';
+          proposal.reason = failure;
+          proposal.speech = failure.includes('already at') ? 'Már itt vagyok.'
+            : failure.includes('do not know') ? 'Nem tudom, merre van. Útba igazítasz?'
+            : failure.includes('route') ? 'Most nem találok oda járható utat.'
+            : 'Ezt most nem tudom megtenni.';
+        }
+      }
+    }
     this.convo.finalSpeech = proposal.speech;
     this._lastProposal = { speech: proposal.speech.slice(0, 120), intent: proposal.intent, actions: proposal.actions.map((a) => a.type + (a.target ? ':' + a.target : '')) };
     this.memory.addConversation('npc', proposal.speech);
@@ -953,7 +983,7 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     // execute the proposed actions (validated), unless it is a pure refusal
-    if (proposal.actions.length && proposal.accepted !== false) {
+    if (!hint && proposal.actions.length && proposal.accepted !== false) {
       this._executeProposal(proposal);
     } else if (proposal.intent === 'refuse' || proposal.accepted === false) {
       this._record('decision', 'statement_npc', `${this.profile.name} declined${proposal.reason ? `: ${proposal.reason}` : ''}`);
@@ -1003,6 +1033,7 @@ export class PlasmaNPC extends CharacterBody3D {
       );
     }
     if (sinceToken < config.stallCancelS) return;
+    c.epoch++;
     c._stallWarned = false;
     const handle = c.handle;
     c.handle = null;
@@ -1087,7 +1118,7 @@ export class PlasmaNPC extends CharacterBody3D {
         return;
       }
       const d = Math.hypot(other.position.x - this.position.x, other.position.z - this.position.z);
-      if (d <= (config.social.approachRange ?? 2.3)) {
+      if (Math.abs(other.position.y - this.position.y) < 1.5 && d <= (config.social.approachRange ?? 2.3)) {
         this._beginSocialConversation();
       } else if (t - this.social.startedAt > 30) {
         this.endSocialConversation('could not reach the partner in time');
@@ -1106,7 +1137,7 @@ export class PlasmaNPC extends CharacterBody3D {
       return;
     }
     const d = Math.hypot(other.position.x - this.position.x, other.position.z - this.position.z);
-    if (d <= (config.social.approachRange ?? 2.3) * 1.25) {
+    if (Math.abs(other.position.y - this.position.y) < 1.5 && d <= (config.social.approachRange ?? 2.3) * 1.25) {
       this._beginSocialConversation();
     } else {
       // the partner moved: re-target once from the live position
@@ -1141,6 +1172,7 @@ export class PlasmaNPC extends CharacterBody3D {
       this._askPlace = null;
     }
     other.onSocialPartnerStart(this);
+    if (this.social.localOnly) other.social.localOnly = true;
     this._socialTurn();
   }
 
@@ -1222,14 +1254,18 @@ export class PlasmaNPC extends CharacterBody3D {
         ? socialGreetingPrompt(partnerSummary(other), talkedBefore)
         : socialReplyPrompt(this.social.lastStatement);
     this.social.turns++;
-    const messages = buildSocialMessages({
+    const socialInput = {
       speakerProfile: this.profile,
       partnerSummaryText: partnerSummary(other),
       observationText: this._observation ? this._observation.text : '',
       memoryContext: this.memory.toContext(),
       conversation: this.memory.recentConversation().filter((c) => c.role === 'npc' || c.role === 'partner').slice(-6),
       userMessage,
-    });
+    };
+    const messages = buildSocialMessages(socialInput);
+    // Keep player transcripts, overheard speech and private memory local.
+    const albMessages = config.freeAlbEnabled && !this.social.localOnly
+      ? buildSocialMessages({ ...socialInput, memoryContext: '', conversation: [] }) : undefined;
     // NPC-to-NPC turns are ordinary conversation: instant profile (no reasoning
     // tokens), short by prompt design (10-30 spoken tokens per turn)
     const prof = resolveProfile(classifyTurn('social', ''));
@@ -1237,16 +1273,18 @@ export class PlasmaNPC extends CharacterBody3D {
     const handle = b.queue.submit({
       npcId: this.profile.id,
       priority: 'npc',
-      messages,
+      messages, albMessages,
       maxTokens: prof.maxTokens,
       temperature: prof.temperature,
       reasoning: prof.reasoning,
       onToken: () => {},
     });
     this._socialHandle = handle;
-    handle.promise
-      .then((text) => this._onSocialResponse(text))
-      .catch(() => this.endSocialConversation('the thought was lost'));
+    this.social.question = null;
+    handle.promise.then(
+      (text) => { if (this._socialHandle === handle) this._onSocialResponse(text); },
+      () => { if (this._socialHandle === handle) this.endSocialConversation('the thought was lost'); },
+    );
   }
 
   _onSocialResponse(text) {
@@ -1269,6 +1307,11 @@ export class PlasmaNPC extends CharacterBody3D {
       proposal = { speech: salvaged && salvaged.trim() ? salvaged.trim() : '', intent: 'none', accepted: true, actions: [] };
       if (!salvaged) this._record('llm', 'failure', 'no parsable social proposal or speech', 'failed');
     }
+    if (!proposal.speech.trim() || this.social.lastOwnSpeech === proposal.speech.trim()) {
+      this.endSocialConversation('empty or repeated reply');
+      return;
+    }
+    this.social.lastOwnSpeech = proposal.speech.trim();
     if (proposal.speech) {
       this._lastProposal = { speech: proposal.speech.slice(0, 120), intent: proposal.intent, actions: proposal.actions.map((a) => a.type + (a.target ? ':' + a.target : '')), social: other.profile.name };
       this.memory.addConversation('npc', proposal.speech);
@@ -1302,6 +1345,11 @@ export class PlasmaNPC extends CharacterBody3D {
   endSocialConversation(reason, opts = {}) {
     if (!this.social.active) return;
     const other = this.social.partner;
+    if (this.social.phase === 'approach') {
+      this._askPlace = null;
+      this._clearCommitment(true);
+      this.mode = 'idle';
+    }
     const brain = this._ensureBrain();
     const board = brain ? brain.socialBoard : null;
     if (board) {
@@ -1338,7 +1386,7 @@ export class PlasmaNPC extends CharacterBody3D {
 
   /** Mirror cleanup when the partner ended the conversation. */
   onSocialEnd(reason, byNode) {
-    if (!this.social.active) return;
+    if (!this.social.active || this.social.partner !== byNode) return;
     if (this._socialHandle) {
       this._socialHandle.cancel();
       this._socialHandle = null;
@@ -1407,9 +1455,11 @@ export class PlasmaNPC extends CharacterBody3D {
 
   _executeProposal(proposal) {
     let prev = null;
+    let failure = null;
     for (const action of proposal.actions) {
       const shape = validateShape(action);
       if (!shape.ok) {
+        failure = shape.reason;
         this._record('action', 'failure', `rejected ${action.type}: ${shape.reason}`, 'failed');
         this.memory.addAction(action.type, action.target, 'failed', shape.reason);
         this._failFlash = 0.5;
@@ -1418,6 +1468,7 @@ export class PlasmaNPC extends CharacterBody3D {
       const ctx = this._actionContext();
       const sem = validateSemantics(action, ctx);
       if (!sem.ok) {
+        failure = sem.reason;
         this._record('action', 'failure', `rejected ${action.type}: ${sem.reason}`, 'failed');
         this.memory.addAction(action.type, action.target, 'failed', sem.reason);
         this._failFlash = 0.5;
@@ -1431,6 +1482,7 @@ export class PlasmaNPC extends CharacterBody3D {
       const res = this._executeAction(action, sem);
       this._record('action', res.ok ? 'execution' : 'failure', `${action.type}${action.target ? ` ${action.target}` : ''}: ${res.ok ? 'accepted' : res.reason}`, res.ok ? 'started' : 'failed');
       if (!res.ok) {
+        failure = res.reason;
         this.memory.addAction(action.type, action.target, 'failed', res.reason);
         this._failFlash = 0.5;
         continue;
@@ -1440,6 +1492,7 @@ export class PlasmaNPC extends CharacterBody3D {
       const kind = ACTION_TYPES[action.type].kind;
       if (kind === 'navigate' || kind === 'mode') break; // one physical state at a time
     }
+    return prev ? null : failure;
   }
 
   _executeAction(action, sem) {
@@ -1456,6 +1509,7 @@ export class PlasmaNPC extends CharacterBody3D {
         return { ok: true };
       }
       case 'wait': {
+        this._clearCommitment(true);
         this.mode = 'wait';
         this._waitT = action.seconds || 2;
         this._commitment = { kind: 'wait', actionType: 'wait' };
@@ -1489,26 +1543,22 @@ export class PlasmaNPC extends CharacterBody3D {
         const player = this.tree.find('Player');
         if (!player) return { ok: false, reason: 'the player is not here' };
         this._clearCommitment(true);
-        this._commitment = { kind: 'approach', target: 'Player', actionType: 'approach_player' };
-        this.mode = 'navigate';
-        this.navigator.setTarget(this.position, this._navNodeNear(player.position));
-        this._currentAction = { type: 'approach_player', target: 'Player', nav: true };
-        this._pendingActivity = 'idle';
-        this.currentActivity = 'approaching the player';
-        return { ok: true };
+        this._followReplan = 0.5;
+        const goal = { kind: 'approach', target: 'Player', actionType: 'approach_player', distance: action.distance ?? 1.5 };
+        return this._startNavigation(this._navNodeNear(player.position), 'Player', goal, 'idle')
+          ? { ok: true } : { ok: false, reason: 'no route' };
       }
       case 'ask_for_directions': {
         const other = this.tree.getNodesInGroup('npc').find((n) => n.profileId === sem.npcTarget);
         if (!other) return { ok: false, reason: 'they are not here' };
-        this._clearCommitment(true);
-        this._commitment = { kind: 'approach', target: other.profileId, actionType: 'ask_for_directions', social: true };
-        this.mode = 'navigate';
-        this.navigator.setTarget(this.position, this._navNodeNear(other.globalPosition));
-        this._currentAction = { type: 'ask_for_directions', target: other.profileId, nav: true };
-        this._pendingActivity = 'idle';
-        this._askPlace = sem.place || '';
-        this.currentActivity = `asking ${other.profile.name} for directions`;
-        this._record('decision', 'plan', `${this.profile.name} will ask ${other.profile.name} for directions${sem.place ? ` (${sem.place})` : ''}`);
+        if (this.social.active || other.convo.active || other.social.active)
+          return { ok: false, reason: 'busy' };
+        const board = this._ensureBrain()?.socialBoard;
+        if (!board?.canStart(this.profileId, other.profileId, this.tree.time))
+          return { ok: false, reason: 'conversation unavailable' };
+        this._startSocialApproach(other, 'asking for directions');
+        this.social.localOnly = true;
+        this._askPlace = sem.place || 'the way from here';
         return { ok: true };
       }
       case 'approach_npc': {
@@ -1526,7 +1576,9 @@ export class PlasmaNPC extends CharacterBody3D {
       case 'follow_player': {
         this._clearCommitment(true);
         this.mode = 'follow';
-        this._commitment = { kind: 'follow', actionType: 'follow_player' };
+        this.navigator.cancel();
+        this._followReplan = 0;
+        this._commitment = { kind: 'follow', actionType: 'follow_player', distance: action.distance };
         this.memory.addCommitment('follow', 'Player', 'following the player');
         this.currentActivity = 'following the player';
         this._record('decision', 'plan', `${this.profile.name} will follow the player`);
@@ -1636,6 +1688,8 @@ export class PlasmaNPC extends CharacterBody3D {
     const kind = this._commitment.kind;
     if (kind === 'follow') this.memory.clearCommitment('follow');
     this._commitment = null;
+    this._currentAction = null;
+    this._pendingActivity = null;
     this.navigator.cancel();
     if (!silent) this._record('decision', 'observation', `${this.profile.name} dropped a commitment`);
   }
@@ -1714,17 +1768,20 @@ export class PlasmaNPC extends CharacterBody3D {
     this._record('llm', 'belief', `${this.profile.name} is reflecting on the situation`);
     const prof = resolveProfile(classifyTurn('background', ''));
     this._noteInference(prof, 'background reflection');
-    const messages = buildMessages(this.profile, {
+    const reflection = {
       observationText: this._observation.text,
       memoryContext: this.memory.toContext(),
       conversation: [],
       userMessage: '(You are alone, with no one to talk to. Briefly reflect on whether you want to do something different. If you propose an action, it must be safe and physical. Keep speech empty-ish; this is internal.)',
       slim: prof.slim,
-    });
+    };
+    const messages = buildMessages(this.profile, reflection);
     // a reflection driven by a critical need is an IMPORTANT autonomous decision
     // (P3); the routine one is nonessential background cognition (P5)
     const priority = commitmentYields(this.needs) ? 'important' : 'background';
     const handle = b.queue.submit({
+      albMessages: config.freeAlbEnabled && priority === 'background'
+        ? buildMessages(this.profile, { ...reflection, memoryContext: '' }) : undefined,
       npcId: this.profile.id,
       priority,
       messages,
@@ -1735,7 +1792,7 @@ export class PlasmaNPC extends CharacterBody3D {
     });
     handle.promise
       .then((text) => {
-        if (text == null) return;
+        if (text == null || this.convo.active || this.social.active || this._commitment) return;
         const raw = extractJson(text);
         const val = raw ? validateProposal(raw, {}) : null;
         if (val && val.ok) {
