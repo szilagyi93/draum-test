@@ -1,0 +1,178 @@
+<style>
+  * { margin: 0; }
+  #title {
+    position: absolute; left: 22px; top: 18px;
+    font: 700 20px 'Segoe UI', system-ui, sans-serif; letter-spacing: 4px;
+    color: #9ef2ff; text-shadow: 0 0 12px #19d3ff88, 0 2px 4px #000;
+  }
+  #title small { display: block; font: 400 11px system-ui; letter-spacing: 2px; color: #ff9ad5; text-shadow: 0 0 10px #ff4fc388; }
+  #hints {
+    position: absolute; left: 22px; bottom: 16px;
+    font: 400 12px ui-monospace, monospace; color: #bfe9ffcc;
+    background: #06121ecc; border: 1px solid #1de0ff33; border-radius: 6px;
+    padding: 8px 12px; line-height: 1.7;
+  }
+  #hints b { color: #7ef3ff; font-weight: 600; }
+  #quality {
+    position: absolute; right: 22px; top: 52px;
+    font: 600 11px ui-monospace, monospace; letter-spacing: 2px;
+    color: #9ef2ffcc; background: #06121ecc; border: 1px solid #1de0ff33; border-radius: 6px; padding: 4px 8px;
+  }
+  #perf {
+    position: absolute; right: 22px; bottom: 16px;
+    font: 600 12px ui-monospace, monospace; color: #7ef3ff;
+    background: #06121ecc; border: 1px solid #1de0ff33; border-radius: 6px; padding: 4px 8px;
+  }
+  #mode {
+    position: absolute; right: 22px; top: 18px;
+    font: 600 12px ui-monospace, monospace; letter-spacing: 2px;
+    color: #ffd9a0; text-shadow: 0 0 10px #ffaa3366;
+    background: #06121ecc; border: 1px solid #ffb34733; border-radius: 6px; padding: 6px 10px;
+  }
+
+  /* nearby-citizen focus hint: who the F key will talk to */
+  #npc-focus {
+    position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%);
+    font: 600 13px ui-monospace, monospace; letter-spacing: 1px; color: #9ef2ff;
+    text-shadow: 0 0 10px #19d3ff88, 0 1px 3px #000; background: #06121ecc;
+    border: 1px solid #1de0ff55; border-radius: 6px; padding: 6px 12px;
+    display: none; pointer-events: none; white-space: nowrap;
+  }
+
+  /* ---- conversation panel ---- */
+  #dialogue {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; justify-content: flex-end; align-items: center;
+    background: linear-gradient(to top, rgba(2,7,14,0.9) 0%, rgba(2,7,14,0.42) 42%, rgba(2,7,14,0.06) 100%);
+    font-family: ui-monospace, 'Cascadia Code', monospace;
+  }
+  #dlg-panel {
+    width: min(760px, 92%); margin-bottom: 26px;
+    background: #04101aee; border: 1px solid #1de0ff55; border-radius: 10px;
+    box-shadow: 0 0 30px #19d3ff33, inset 0 0 24px #0a2233aa;
+    padding: 12px 14px 10px; color: #cfeaf7;
+  }
+  #dlg-head { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid #1de0ff33; padding-bottom: 6px; margin-bottom: 6px; }
+  #dlg-name { font: 700 16px ui-monospace, monospace; letter-spacing: 1px; color: #7ef3ff; text-shadow: 0 0 10px #19d3ff88; }
+  #dlg-role { font: 400 12px ui-monospace, monospace; color: #ff9ad5; }
+  #dlg-provider { margin-left: auto; font: 600 10px ui-monospace, monospace; letter-spacing: 1px; color: #7ef3ff; }
+  #dlg-close { margin-left: 10px; background: #3a1526; color: #ff9ad5; border: 1px solid #ff4fd855; border-radius: 4px; font: 700 13px/1 ui-monospace, monospace; padding: 3px 9px; cursor: pointer; }
+  #dlg-close:hover { background: #55203a; color: #ffd7ec; }
+  #dlg-log { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; }
+  .dlg-msg { font: 400 13px/1.45 ui-monospace, monospace; }
+  .dlg-who { font-weight: 700; }
+  .dlg-player .dlg-who { color: #7ef3ff; }
+  .dlg-player .dlg-text { color: #d7f4ff; }
+  .dlg-npc .dlg-who { color: #ffd36c; }
+  .dlg-npc .dlg-text { color: #f4e9d0; }
+  .dlg-npc .dlg-text.dlg-error { color: #ff9a9a; }
+  .dlg-system .dlg-text { color: #8fb4c6; font-style: italic; }
+  #dlg-inputrow { display: flex; gap: 8px; margin-top: 8px; }
+  #dlg-input {
+    flex: 1; font: 400 14px ui-monospace, monospace; color: #eafaff;
+    background: #061a26; border: 1px solid #1de0ff44; border-radius: 6px; padding: 8px 10px; outline: none;
+  }
+  #dlg-input:focus { border-color: #19d3ff; box-shadow: 0 0 12px #19d3ff55; }
+  #dlg-send, #dlg-cancel {
+    font: 600 12px ui-monospace, monospace; letter-spacing: 1px; cursor: pointer;
+    border-radius: 6px; padding: 8px 12px; border: 1px solid #1de0ff44;
+  }
+  #dlg-send { background: #0d3550; color: #9ef2ff; }
+  #dlg-send:hover { background: #125077; }
+  #dlg-cancel { background: #3a1526; color: #ff9ad5; border-color: #ff4fd844; }
+  #dlg-cancel:hover { background: #55203a; }
+  #dlg-hint { margin-top: 6px; font: 400 10px ui-monospace, monospace; color: #6f93a6; letter-spacing: 1px; }
+  #dlg-voicestate { font: 600 11px ui-monospace, monospace; color: #6f93a6; letter-spacing: 1px; min-height: 14px; }
+  #dlg-transcript { font: 400 11px ui-monospace, monospace; color: #9ef2ffcc; min-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dlg-voicerow { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  #dlg-mic {
+    font: 600 11px ui-monospace, monospace; letter-spacing: 1px; cursor: pointer;
+    border-radius: 6px; padding: 5px 10px; border: 1px solid #1de0ff44;
+    background: #3a1526; color: #ff9ad5;
+  }
+  .dlg-ctl { font: 400 10px ui-monospace, monospace; color: #8fb4c6; display: flex; align-items: center; gap: 4px; }
+  .dlg-ctl select, .dlg-ctl input[type=range] { accent-color: #19d3ff; background: #061a26; color: #cfeaf7; border: 1px solid #1de0ff33; border-radius: 4px; font: 400 10px ui-monospace, monospace; }
+  .dlg-ctl input[type=range] { width: 70px; }
+
+  /* ---- NPC observatory ---- */
+  #observatory {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    width: min(1100px, 96%); max-height: 88%; overflow: auto; display: none;
+    background: #020a12f2; border: 1px solid #7a5cff55; border-radius: 10px;
+    box-shadow: 0 0 30px #7a5cff22; padding: 10px 12px;
+    font: 400 11px/1.5 ui-monospace, monospace; color: #bfe0ef;
+  }
+  .obs-h { font: 700 13px ui-monospace, monospace; letter-spacing: 2px; color: #c3b3ff; margin-bottom: 8px; }
+  .obs-sub { font: 400 10px ui-monospace, monospace; color: #7f9bb0; letter-spacing: 1px; margin-left: 8px; }
+  .obs-cols { display: flex; gap: 12px; }
+  .obs-npcs { flex: 1.3; display: flex; flex-direction: column; gap: 8px; }
+  .obs-timeline { flex: 1; border-left: 1px solid #7a5cff33; padding-left: 10px; }
+  .obs-th { font-weight: 700; color: #c3b3ff; margin-bottom: 4px; }
+  .obs-npc { background: #06131f; border: 1px solid #1de0ff22; border-radius: 6px; padding: 6px 8px; }
+  .obs-npc-h { font-weight: 700; color: #9ef2ff; margin-bottom: 2px; }
+  .obs-npc-h em { font-style: normal; font-weight: 400; color: #ff9ad5; font-size: 10px; }
+  .obs-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .obs-row { color: #9fc3d4; }
+  .obs-bar { display: inline-block; width: 40px; height: 6px; background: #12283a; border-radius: 3px; vertical-align: middle; overflow: hidden; }
+  .obs-bar span { display: block; height: 100%; background: linear-gradient(90deg, #19d3ff, #54ff9e); }
+  .obs-ev { border-bottom: 1px solid #ffffff08; padding: 1px 0; }
+  .obs-t { color: #5f7d90; }
+  .obs-src-statement_player { color: #9ef2ff; }
+  .obs-src-statement_npc { color: #ffd36c; }
+  .obs-src-plan { color: #c3b3ff; }
+  .obs-src-execution { color: #7dffb0; }
+  .obs-src-failure { color: #ff8a8a; }
+  .obs-src-belief { color: #bfa8ff; }
+  .obs-success { color: #7dffb0; }
+  .obs-failed { color: #ff8a8a; }
+  .obs-cancelled { color: #ffd36c; }
+  .obs-basalt { color: #7ef3ff; }
+  .obs-mock { color: #ffd36c; }
+  .obs-unavailable { color: #ff8a8a; }
+</style>
+<div id="title">PLASMA CITY<small>NEON DISTRICT 7 · EMBODIED AI PROTOTYPE</small></div>
+<div id="hints">
+  <b>WASD</b> move · <b>SPACE</b> jump · <b>SHIFT</b> sprint<br>
+  <b>MOUSE</b> look (click to capture) · <b>WHEEL</b> distance<br>
+  <b>F</b> talk to nearest citizen · <b>V</b> mic · <b>O</b> observatory<br>
+  <b>L</b> day / night · <b>Q</b> quality
+</div>
+<div id="mode">NIGHT</div>
+<div id="quality">HIGH</div>
+<div id="perf"></div>
+
+<div id="npc-focus"></div>
+
+<div id="dialogue" class="interactive">
+  <div id="dlg-panel">
+    <div id="dlg-head">
+      <span id="dlg-name"></span>
+      <span id="dlg-role"></span>
+      <span id="dlg-provider"></span>
+      <button id="dlg-close" title="Close conversation (Esc)">✕</button>
+    </div>
+    <div id="dlg-log"></div>
+    <div id="dlg-voicestate"></div>
+    <div id="dlg-transcript"></div>
+    <div id="dlg-inputrow">
+      <input id="dlg-input" type="text" autocomplete="off" placeholder="Say something… (or press V to talk)" />
+      <button id="dlg-send" type="button">SEND</button>
+      <button id="dlg-cancel" type="button">CANCEL</button>
+    </div>
+    <div id="dlg-voicerow">
+      <button id="dlg-mic" type="button">MIC OFF</button>
+      <span class="dlg-ctl"><input id="dlg-voice" type="checkbox" checked /> NPC voice</span>
+      <span class="dlg-ctl">vol <input id="dlg-volume" type="range" min="0" max="100" value="90" /></span>
+      <span class="dlg-ctl">mic lang
+        <select id="dlg-language">
+          <option value="auto" selected>auto</option>
+          <option value="en">English</option>
+          <option value="hu">Magyar</option>
+        </select>
+      </span>
+    </div>
+    <div id="dlg-hint">Enter send · Esc close · V mic · speak or type — both work</div>
+  </div>
+</div>
+
+<div id="observatory"></div>
