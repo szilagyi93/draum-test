@@ -1,7 +1,7 @@
 const {createGame,renderer,draw,dist}=require('./engine.js')
 const {parse,messages,edited}=require('./server.cjs')
-function runDemo(seed=7,support=true){
- const g=createGame(seed),p=g.p,stats=[]
+function runDemo(seed=7,support=true,fps=true){
+ const g=createGame(seed),p=g.p,stats=[];g.fps=fps
  const tick=k=>g.update(1/60,k)
  let time=0
  function solve(){
@@ -22,8 +22,8 @@ function runDemo(seed=7,support=true){
      const e=enemies[0],distance=dist(p,e)
      if(!g.emp&&distance<14)g.action('KeyQ')
      if(distance<2.5&&e.stun&&!e.boss)g.action('KeyF')
-     p.a=Math.atan2(e.x-p.x,e.z-p.z)-Math.asin(Math.min(.97,.93/distance))
-     g.pitch=.048/.96-.29/(distance+2.95)
+     p.a=Math.atan2(e.x-p.x,e.z-p.z)-(fps?0:Math.asin(Math.min(.97,.93/distance)))
+     g.pitch=fps?-.09/distance+9.81*(distance-14)/(2*38*38):.048/.96-.29/(distance+2.95)
      if(distance<1.1){p.a=Math.atan2(e.x-p.x,e.z-p.z);tick({KeyS:true});continue}
      // A shoulder can peek out while the barrel is obstructed. Sidestep after a blocked volley.
      const blocked=g.paint.some(m=>m.col===0x40faff&&m.life>4.65&&dist(m,p)<distance+1)
@@ -172,7 +172,7 @@ assert(cityTest.mode==='map','district map')
 assert(messages({stage:0,phase:0,history:[],text:'Ki Lili?',allies:[]})[0].content.includes('Nara Lili nővére'),'story')
 
 const arena=createGame(),guard=arena.actors[1]
-guard.x=1;guard.z=13
+guard.x=0;guard.z=13
 const tickShot=()=>arena.update(1/60)
 arena.update(1/60,{tap:true})
 assert(guard.hp===70&&arena.shots.length===1,'no instant damage')
@@ -239,4 +239,31 @@ for(const plan of ['patrol','flee','stall','offline','deal']){
 }
 assert(messages({street:true,stage:0,allies:[],text:'',history:[]})[0].content.includes('patrol'),'world prompt')
 
+assert(runDemo(7,true,false).length===5,'TPS campaign')
+for(const gun of ['Digit1','Digit2']){
+ const fp=createGame(),view=renderer(320,180)
+ assert(fp.first()&&fp.camera().x===fp.p.x,'eye position')
+ fp.action(gun)
+ const hold=n=>{for(let i=0;i<n;i++)fp.update(1/60,{aim:true})}
+ hold(5)
+ assert(fp.ads>0&&fp.ads<1,'raise gradually')
+ hold(10)
+ assert(fp.ads===1,'sights up')
+ fp.pitch=.05
+ const cam=fp.camera()
+ draw(view,fp)
+ const [u,v]=view.project(cam.x,cam.y+14*fp.pitch,cam.z+14)
+ assert(Math.abs(u-160)<.01&&Math.abs(v-90)<.01,'sight alignment')
+ fp.update(1/60,{aim:true,fire:true})
+ const shot=fp.shots[0],dt=(cam.z+14-shot.z)/shot.vz
+ assert(Math.abs(shot.x+dt*shot.vx-cam.x)<.001&&Math.abs(shot.y+dt*shot.vy-4.905*dt*dt-cam.y-14*fp.pitch)<.001,'14 m zero')
+ fp.action('KeyR');hold(12)
+ assert(fp.reload&&fp.ads===0,'lower on reload')
+ hold(100)
+ assert(fp.ads===1,'raise after reload')
+ for(let i=0;i<12;i++)fp.update(1/60)
+ assert(fp.ads===0,'release')
+ fp.action('KeyV');assert(!fp.first(),'shoulder view')
+ fp.action('KeyV');assert(fp.first(),'eye view')
+}
 console.log('PASS')

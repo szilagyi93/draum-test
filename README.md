@@ -2,7 +2,7 @@
 
 ![Játékkép a Ködpiacról](last-signal/market.png)
 
-Egyjátékos, váll fölötti cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A Helix kitörölte Nara húgának, Lilinek és 213 másik embernek az emlékeit. A másolatokat egy konvoj szállítja. A négy befejezés közül a titkosított adáshoz három szövetséges, a Helix leleplezéséhez három bizonyíték kell. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
+Egyjátékos, alapból belső nézetű cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A Helix kitörölte Nara húgának, Lilinek és 213 másik embernek az emlékeit. A másolatokat egy konvoj szállítja. A négy befejezés közül a titkosított adáshoz három szövetséges, a Helix leleplezéséhez három bizonyíték kell. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
 
 ## Windows
 
@@ -23,7 +23,8 @@ Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térké
 | J | Frakciók, hírnév, legutóbbi hírek |
 | G / B | Futár védelme / a banda ajánlatának elfogadása a helyszínen |
 | WASD, Shift | Mozgás, futás |
-| Egér, jobb / bal gomb | Nézet, célzás / tüzelés |
+| Egér, jobb / bal gomb | Nézet, jobb gombot nyomva tartva irányzékba emelés / bal gombbal tüzelés |
+| V | Váltás belső (FPS) és váll fölötti (TPS) nézet között |
 | Bal és jobb nyíl | Fordulás egérzár nélkül |
 | Szóköz | Ugrás, feljutás a ládákra és a lépcsős kilátókra |
 | X | Kitérés a mozgás irányába, három másodpercenként |
@@ -50,7 +51,7 @@ A `last-signal` mappában a `node test.cjs` tesztjátékos bemenetekkel végigme
 
 ## Plazmagolyók és utcai piac
 
-A lövedékek a csőtől indulnak, repülés közben esnek, az első eltalált akadályon vagy ellenfélen szikráznak. Az őrök piros, a társak zöld bénító, a játékos türkiz vagy arany lövedéket használnak. A rózsaszín a megerősített lövés. A célkereszt közelében lévő őr pillanatnyi helyére rásegít a célzás, a már kilőtt golyó nem követi. Mozgó célpontnál célozz elé, piros lövés elől X-szel térj ki.
+A lövedékek a csőtől indulnak, repülés közben esnek, az első eltalált akadályon vagy ellenfélen szikráznak. Az őrök piros, a társak zöld bénító, a játékos türkiz vagy arany lövedéket használnak. A rózsaszín a megerősített lövés. FPS-ben a VX–7 piros pontja, illetve az S–10 első irányzékának felső széle mutatja a célpontot 14 méteren. Távolabb számolj a lövedék esésével. Csak TPS-ben van célrásegítés. A célkereszt közelében lévő őr pillanatnyi helyére rásegít a célzás, a már kilőtt golyó nem követi. Mozgó célpontnál célozz elé, piros lövés elől X-szel térj ki.
 
 A járókelők megriadnak a lövésektől és a becsapódásoktól. A térképen dollárjel mutatja a körzeti kereskedőt. Menj oda és nyomj E-t. Az egységár 40 kredit. A Qwen 4 magyar nyelvű alku során 20 kreditig engedhet. Külön gombbal vehetsz gyógycsomagot vagy 12 lövésre +18 sebzést. A kereskedés offline is elérhető alapáron. Kezdőtőke 60 kredit, egy őr kiiktatása 5, egy bizonyíték felvétele 35 kreditet ér.
 

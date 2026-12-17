@@ -3,7 +3,7 @@ const canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false})
 let W=canvas.width,H=canvas.height,r=renderer(W,H),buffer=ctx.createImageData(W,H)
 let g=createGame(),keys={},shown='',model='',pending=null,last=0,muted=false,audio,nextBeat=0,note=0,drag=null
 g.mode='title'
-const help='WASD · mozgás &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb · célzás<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>Tab · térkép &nbsp; X · kitérés &nbsp; 1 / 2 · puska / hangtompítós pisztoly<br>R · tár &nbsp; H · gyógyítás &nbsp; T · rádió &nbsp; P · szünet &nbsp; M · hang<br>J · hírek és frakciók &nbsp; G · futár segítése &nbsp; B · alku a bandával'
+const help='WASD · mozgás &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb nyomva · célzás &nbsp; V · FPS / TPS<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>Tab · térkép &nbsp; X · kitérés &nbsp; 1 / 2 · puska / hangtompítós pisztoly<br>R · tár &nbsp; H · gyógyítás &nbsp; T · rádió &nbsp; P · szünet &nbsp; M · hang<br>J · hírek és frakciók &nbsp; G · futár segítése &nbsp; B · alku a bandával'
 function sound(f,end,duration,amp,type='triangle'){
  if(!audio||muted)return
  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime
@@ -220,7 +220,7 @@ function show(){
   $('go').onclick=action
  }
  if(g.mode==='title'){
-  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>UTOLSÓ ADÁS &nbsp; // &nbsp; TPS</small><p>A Helix lemásolta 214 ember emlékeit, majd kitörölte őket az áldozatok fejéből. Lili azóta a nővérét, Narát sem ismeri fel. Szerezd vissza a másolatokat, mielőtt éjfélkor eltűnnek!</p><button id="go">BEVETÉS INDÍTÁSA &nbsp; ▶</button><button id="guide">IRÁNYÍTÁS</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
+  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>UTOLSÓ ADÁS &nbsp; // &nbsp; FPS</small><p>A Helix lemásolta 214 ember emlékeit, majd kitörölte őket az áldozatok fejéből. Lili azóta a nővérét, Narát sem ismeri fel. Szerezd vissza a másolatokat, mielőtt éjfélkor eltűnnek!</p><button id="go">BEVETÉS INDÍTÁSA &nbsp; ▶</button><button id="guide">IRÁNYÍTÁS</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
   if(saved){
    $('go').textContent='FOLYTATÁS ▶'
    $('go').onclick=restoreWorld
@@ -287,8 +287,8 @@ function hud(){
  $('kits').textContent='Q  EMP  '+(g.emp?Math.ceil(g.emp)+' mp':'KÉSZ')+'  ·  TAB TÉRKÉP · X '+(g.dash>0?Math.ceil(g.dash)+'s':'KÉSZ')+(g.phase?'  ·  T RÁDIÓ':'')
  $('gun').innerHTML='<em>'+(g.quiet?'S–10':'VX–7')+'  /  '+(g.aim?'CÉLZÁS':p.low?'LOPAKODÁS':'PLAZMA')+'</em><br><strong>'+(g.reload?'TÖLTÉS':g.quiet?g.silenced+' / 10':g.ammo+' / 28')+'</strong>  R'
  $('info').textContent=g.race>0?'ROBBANÁS · '+g.race.toFixed(1)+' mp':g.msgTime>0?g.msg:g.boss&&g.phase===2?'ŐR  /  '+g.boss.hp+' HP':''
- $('ret').style.color=g.hit>0?'#ff3e50':g.target()?'#ffbf5b':'white'
- $('ret').textContent=g.hit>0?'×':'+'
+ $('ret').style.color=g.hit>0?'#ff3e50':!g.first()&&g.target()?'#ffbf5b':'white'
+ $('ret').textContent=g.hit>0?'×':g.first()&&g.ads>.9?'':'+'
  const near=dist(g.npc,p)<3&&(!g.phase||d>2.65)
  $('hint').textContent=near?'[E]  '+missions[g.stage][0]+'  /  Beszélgetés':active?(d>7?'Lépj be a türkiz körbe!':'Tartsd a zónát!'):g.phase===2&&g.stage===4?'':d<2.65?'[E]  '+g.task():!g.phase?'WASD · Mozgás    Egér · Nézet    P · Irányítás':''
  if(g.atShop())$('hint').textContent='[E] '+g.shop.name+' · Kereskedés / alku'
@@ -300,7 +300,7 @@ function hud(){
   if(g.canIntervene())$('hint').textContent='[G] Védd meg a futárt   /   [B] Fogadd el a banda pénzét'
  }
  if(event.notice>0&&g.race<=0&&g.msgTime<=0)$('info').textContent=event.line
- $('task').innerHTML+='<br><em>J · HÍREK'+(saveError?' · MENTÉSI HIBA':'')+'</em>'
+ $('task').innerHTML+='<br><em>J · HÍREK &nbsp; V · '+(g.fps?'FPS':'TPS')+(saveError?' · MENTÉSI HIBA':'')+'</em>'
  const [x,y,z]=r.project(o.x,2.7,o.z),mark=$('marker')
  mark.style.left=(z<=0?(sin(a)>0?94:6):clamp(x/W*100,6,94))+'%'
  mark.style.top=(z<=0?52:clamp(y/H*100,25,76))+'%'
@@ -347,15 +347,16 @@ canvas.onmousedown=e=>{
  if(e.button===2)keys.aim=true
  drag=[e.clientX,e.clientY]
 }
-onmouseup=e=>{if(e.button===0)keys.fire=false;if(e.button===2)keys.aim=false;drag=null}
+onmouseup=e=>{if(e.button===0)keys.fire=false;if(e.button===2)keys.aim=false;if(!keys.aim&&!keys.fire)drag=null}
 onmousemove=e=>{
  if(g.mode!=='play')return
  const lock=document.pointerLockElement===canvas
  if(!lock&&!drag)return
  const dx=lock?e.movementX:e.clientX-drag[0],dy=lock?e.movementY:e.clientY-drag[1]
  if(!lock)drag=[e.clientX,e.clientY]
- g.p.a+=dx*(keys.aim?.002:.0034)
- g.pitch=clamp(g.pitch-dy*.00135,-.3,.32)
+ const sensitivity=1-.41*g.ads
+ g.p.a+=dx*.0034*sensitivity
+ g.pitch=clamp(g.pitch-dy*.00135*sensitivity,g.first()?-.55:-.3,g.first()?.48:.32)
 }
 let painted=false,lastHud=0
 function frame(ms){

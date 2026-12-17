@@ -101,7 +101,84 @@ function orb(x,y,z,r,color){
   }
  }
 }
-function finish(){
+// Weapon pass in eye coordinates. The sight centre is y=0, barrel below it.
+function weapon(g){
+ const p=g.p,t=g.t,a=g.ads,hip=1-a,pistol=g.quiet
+ const kick=Math.max(0,p.flash/.076)**2,load=sin(Math.PI*clamp(g.reload/1.45,0,1))
+ const sway=hip*(p.walk?.009:.0018)
+ const x0=hip*(pistol?.135:.173)+sin(t*6)*sway+.09*load
+ const y0=hip*(pistol?-.113:-.094)+cos(t*12)*sway-.17*load-(p.grounded?0:.016*hip)
+ const z0=-kick*.042-.04*load
+ const metal=0x23263d,black=0x0b1020,edge=0x48536d,accent=g.pierce?pink:pistol?gold:ice
+ const bore=pistol?-.046:-.102
+ const b=(x,y,z,w,h,d,c,lit=false,ang=0)=>box(x0+x,y0+y+(z-.32)*(.05*kick-.14*load),z0+z,w,h,d,c,ang,lit)
+ // Armoured gloves and cuffs
+ b(.012,bore-.142,.355,.108,.174,.14,0x15162b)
+ b(.046,bore-.196,.291,.125,.076,.155,0xcc4934)
+ b(.04,bore-.17,.282,.112,.014,.145,0xff9451,true)
+ b(-.092,bore-.171,.49,.108,.117,.37,metal,false,.29)
+ b(-.088,bore-.154,.53,.127,.097,.092,0xc84836,false,.29)
+ b(-.08,bore-.13,.568,.125,.024,.038,0xff8750,true,.29)
+ const hand=pistol?.46:.675
+ b(-.048,bore-.082,hand,.105,.115,.15,black)
+ for(let j=0;j<4;j++){
+  b(-.059,bore-.044,hand+.034*j-.055,.056,.06,.029,0x42435a)
+  b(-.078,bore-.038,hand+.034*j-.055,.023,.042,.022,0x1d2036)
+ }
+ if(pistol){
+  b(0,-.071,.47,.082,.084,.269,black)
+  b(0,-.051,.479,.077,.055,.274,edge)
+  b(0,-.046,.70,.046,.046,.18,black)
+  b(0,-.046,.775,.048,.048,.01,accent,true)
+  b(0,-.05,.337,.067,.041,.016,metal)
+  b(0,-.05,.327,.036,.006,.003,accent,true)
+  for(const s of [-1,1]){
+   b(.021*s,-.013,.355,.024,.016,.031,black)
+   b(.018*s,-.01,.338,.005,.005,.004,white,true)
+   for(let j=0;j<5;j++)b(s*.039,-.049,.366+j*.015,.004,.046,.007,metal)
+  }
+  b(0,-.012,.602,.01,.024,.013,black)
+  b(0,-.004,.594,.005,.008,.003,accent,true)
+ }else{
+  b(0,bore,.555,.108,.111,.52,black)
+  b(0,bore,.865,.047,.046,.22,edge)
+  b(0,bore,.95,.064,.061,.092,black)
+  b(0,bore,.948,.065,.063,.017,accent,true)
+  b(0,bore-.025,.318,.1,.111,.138,metal)
+  b(0,bore-.027,.246,.086,.084,.011,black)
+  b(0,bore-.001,.239,.064,.007,.004,accent,true)
+  for(let i=0;i<7;i++)b((i-3)*.008,bore-.022,.239,.005,.017,.004,i<Math.ceil(g.ammo/4)?accent:edge,true)
+  for(const s of [-1,1]){
+   b(s*.052,bore,.54,.022,.091,.47,0x39435c)
+   b(s*.063,bore+.017,.481,.005,.009,.31,accent,true)
+   b(s*.055,bore+.029,.385,.026,.025,.13,0xe35a32)
+   for(let j=0;j<7;j++)b(s*.061,bore,.57+j*.032,.014,.106,.017,metal)
+  }
+  for(let i=0;i<9;i++)b(0,-.046,.54+i*.029,.085,.009,.014,edge)
+  // Open reflex sight. No glass over the target.
+  b(0,-.048,.439,.144,.019,.106,black)
+  b(0,-.036,.442,.119,.012,.075,edge)
+  for(const s of [-1,1]){
+   b(s*.056,.001,.45,.012,.086,.05,metal)
+   b(s*.056,.004,.423,.011,.078,.004,black)
+   b(s*.052,-.015,.42,.004,.017,.003,accent,true)
+   b(s*.067,-.017,.443,.014,.027,.02,edge)
+  }
+  b(0,.044,.45,.122,.012,.05,metal)
+  b(0,.044,.421,.122,.009,.007,black)
+  b(0,.049,.43,.075,.002,.006,edge)
+  b(0,-.036,.397,.044,.003,.004,accent,true)
+  if(a>.9){
+   orb(0,0,.46,.0038,0x510822)
+   orb(0,0,.444,.0023,0xff2414)
+  }
+ }
+ if(kick>.05&&!pistol){
+  const z=1.04
+  orb(x0,y0+bore+kick*.035,z,.04*kick,0xffda73)
+ }
+}
+function finish(game){
  for(const [u,v,r,col,p,d] of lights){
   if(u<0||u>=W||v<0||v>=H||depth[(v|0)*W+(u|0)]>1/Math.max(.1,d-.65))continue
   for(let y=Math.max(0,v-r|0);y<Math.min(H,v+r);y++){
@@ -118,7 +195,7 @@ function finish(){
  // Mirror the light field about the foot of the nearest facade on each ray.
  for(let x=0;x<W;x++){
   let base=hz|0
-  for(let y=H-1;y>hz;y--)if(depth[y*W+x]>(y-hz)/(F*Y)){base=y;break}
+  for(let y=H-1;y>=0&&y>hz;y--)if(depth[y*W+x]>(y-hz)/(F*Y)){base=y;break}
   for(let y=Math.max(0,Math.ceil(hz));y<H;y++){
    let i=y*W+x,q=(y-hz)/(F*Y)
    if(depth[i]>q)continue
@@ -132,6 +209,12 @@ function finish(){
    let b=pixels[sy*W+sx],k=.13+.33*gravel
    pixels[i]=mix(mix(a,b,k),fog,Math.min(1,d/100))
   }
+ }
+ if(game){
+  const saved=[X,Y,Z,C,S,F,hz]
+  depth.fill(0);X=Y=Z=S=0;C=1;F=.69*W;hz=H/2
+  weapon(game)
+  ;[X,Y,Z,C,S,F,hz]=saved
  }
  for(let i=0;i<N;i++){
   const c=pixels[i];out[4*i]=c>>16;out[4*i+1]=c>>8&255;out[4*i+2]=c&255;out[4*i+3]=255
@@ -400,7 +483,7 @@ const missions=[
 ]
 function createGame(seed=7){
  const rnd=rng(seed),map=city(),p={x:0,z:0,a:0,hp:100,flash:0,walk:false,low:false}
- const g={p,map,t:0,stage:0,actors:[],shots:[],sparks:[],paint:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],people:missions.map(()=>({trust:0,log:[],events:[],order:"stay",alarm:false,diverted:false})),history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
+ const g={p,map,fps:true,ads:0,raise:0,t:0,stage:0,actors:[],shots:[],sparks:[],paint:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],people:missions.map(()=>({trust:0,log:[],events:[],order:"stay",alarm:false,diverted:false})),history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
  let walls=map.walls
  g.evidence=[]
  g.credits=60
@@ -587,7 +670,13 @@ function createGame(seed=7){
   if(!solid(x,o.z,.33,height))o.x=x
   if(!solid(o.x,z,.33,height))o.z=z
  }
+ g.first=()=>g.fps&&g.mode!=='title'
  g.camera=()=>{
+  if(g.first()){
+   const f=.64+.29*g.ads
+   const bob=p.walk?.017*sin(g.t*11)*(1-g.ads):0
+   return {x:p.x,z:p.z,y:p.y+1.66-(p.low?.46:0)+bob,a:p.a,f,pitch:g.pitch+.085*.5625/f}
+  }
   const a=p.a,s=sin(a),c=cos(a),back=g.aim?2.95:4.55,side=g.mode==='title'?-1.28:g.aim?.93:1.04
   let x=p.x,z=p.z,y=p.y+(g.aim?1.64:1.93)-(p.low?.4:0)
   for(let i=1;i<=16;i++){
@@ -604,6 +693,7 @@ function createGame(seed=7){
   g.actors.push(o);return o
  }
  g.load=n=>{
+  g.ads=g.raise=g.pitch=0;g.aim=false
   g.stage=n
   walls=map.walls.filter(w=>Math.abs(w.z-(n*72+35))<43+w.d/2)
   g.person=g.people[n]
@@ -803,6 +893,7 @@ function createGame(seed=7){
   if(g.mode!=='play')return
   if(g.canIntervene()&&(k==='KeyG'||k==='KeyB')){finishStreet(k==='KeyG'?'aid':'deal');return}
   if(k==='KeyJ')g.mode='journal'
+  if(k==='KeyV'){g.fps=!g.fps;if(!g.fps)g.pitch=clamp(g.pitch,-.3,.32);g.say(g.fps?'FPS · Belső nézet':'TPS · Külső nézet',1)}
   if(k==='Space'&&p.grounded){p.vy=8.6;p.grounded=false;g.noise('tick')}
   if(k==='KeyE')g.interact()
   if(k==='KeyX'&&g.dash<=0){g.dash=3;g.boost=.18;g.noise('emp')}
@@ -886,10 +977,15 @@ function createGame(seed=7){
   scare(o.x,o.z,o.quiet?5:16)
   const s=sin(o.a),c=cos(o.a),reach=o.quiet?.96:1.15
   const b={x:o.x,z:o.z,y:(o.y||0)+(o.low?1.05:1.43),enemy:o!==p&&!o.npc,silent:o===p&&g.quiet,damage,col,stun,life:2.6}
-  const dx=.35*c+reach*s,dz=-.35*s+reach*c
+  const fp=o===p&&g.first()
+  const lateral=fp?(g.quiet?.135:.173)*(1-g.ads):.35
+  const forward=fp?(g.quiet?.79:1):reach
+  const dx=lateral*c+forward*s,dz=-lateral*s+forward*c
+  const dy=fp?g.pitch*forward:0
+  if(fp)b.y=g.camera().y-(g.quiet?.046:.102)-(g.quiet?.113:.094)*(1-g.ads)
   // Check the gun barrel as well, so placing it through a wall never bypasses cover.
-  if(contact(b,dx,0,dz))return
-  b.x+=dx;b.z+=dz
+  if(contact(b,dx,dy,dz))return
+  b.x+=dx;b.z+=dz;b.y+=dy
   const duration=Math.max(.025,dist(b,point)/speed)
   b.vx=(point.x-b.x)/duration;b.vz=(point.z-b.z)/duration
   b.vy=(point.y-b.y)/duration+gravity*duration*.5
@@ -920,9 +1016,9 @@ function createGame(seed=7){
   if(!(g.quiet?g.silenced:g.ammo)){g.action('KeyR');return}
   if(g.quiet)g.silenced--;else g.ammo--
   g.rate=g.quiet?.38:.124;g.noise(g.quiet?'silent':'gun');p.flash=.076;g.shake=.034
-  let o=g.target()
+  let o=g.first()?null:g.target()
   for(let e of g.actors)if(!e.npc&&dist(e,p)<(g.quiet?5:32))e.alert=true
-  const cam=g.camera(),range=17
+  const cam=g.camera(),range=g.first()?14:17
   const point=o?{x:o.x,y:1.57,z:o.z}:{
    x:cam.x+range*sin(cam.a),z:cam.z+range*cos(cam.a),
    y:cam.y+(cam.pitch-.085*.5625/cam.f)*range}
@@ -943,7 +1039,10 @@ function createGame(seed=7){
   g.shake=Math.max(0,g.shake-dt*.3);g.hit-=dt;g.red-=dt;p.flash-=dt;g.lastHit+=dt
   if(g.reload>0){g.reload=Math.max(0,g.reload-dt);if(!g.reload){if(g.quiet)g.silenced=10;else g.ammo=28}}
   if(g.lastHit>6&&p.hp<70)p.hp=Math.min(70,p.hp+dt*6)
-  g.aim=!!k.aim;p.low=!!(k.KeyC||k.ControlLeft)
+  g.aim=!!k.aim&&!g.reload
+  g.raise=clamp(g.raise+dt*(g.aim?4.8:-6.2),0,1)
+  g.ads=g.raise*g.raise*(3-2*g.raise)
+  p.low=!!(k.KeyC||k.ControlLeft)
   p.a+=((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.95
   let u=(k.KeyD?1:0)-(k.KeyA?1:0),v=(k.KeyW?1:0)-(k.KeyS?1:0)
   let m=dt*(p.low?2:g.aim?2.7:k.ShiftLeft?7:4.4)/Math.max(1,Math.hypot(u,v))
@@ -1103,7 +1202,7 @@ function draw(r,g){
   for(let k=0;k<56;k++)r.box(g.origin.x+rad*sin(k*TAU/56),.3,g.origin.z+rad*cos(k*TAU/56),rad*.11,.08,.08,ice,k*TAU/56,true)
  }
  if(dist(cam,p)>1.45)human(r,p,t,true)
- const data=r.finish()
+ const data=r.finish(g.first()?g:null)
  // Rain and lens vignette, applied to the same buffer as the geometry.
  const rnd=rng(981)
  for(let j=0;j<W*.65;j++){
