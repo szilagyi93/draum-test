@@ -5,7 +5,7 @@
 
 namespace Night
 {
-enum Weapon { Kinetic, Inferno, Breach, Prism, Frag, Hailstorm, Tripwire, Longbow, Arc, Frost, Reaper, Wasp, Blackout, Singularity, Razor, Needle, Cyclone, Hellfire, Trident, Judgement, Count };
+enum Weapon { Kinetic, Inferno, Breach, Prism, Frag, Hailstorm, Tripwire, Longbow, Arc, Frost, Reaper, Wasp, Blackout, Singularity, Razor, Needle, Cyclone, Hellfire, Trident, Judgement, Sidearm, Count };
 struct Gun { int pellets, capacity; float speed, gravity, interval, spread, damage, reload; int color; float kick, pitch; };
 inline constexpr Gun Arsenal[] = {
     {1,36,4800,710,0.089f,0.009f,36,1.1f,0x19EFF5,0.37f,173}, // Kinetic
@@ -28,9 +28,10 @@ inline constexpr Gun Arsenal[] = {
     {8,6,3550,490,0.48f,0.123f,17,1.45f,0xFF4B0D,0.8f,84}, // Hellfire
     {3,18,5650,130,0.23f,0,42,1.27f,0x23AAFF,0.39f,259}, // Trident
     {1,1,3100,195,1,0.002f,530,2.35f,0xFF2244,1.25f,44}, // Judgement
+    {1,8,14500,980,.172f,.004f,56,1.08f,0xFFC677,.65f,95}, // service pistol
 };
 static_assert(sizeof(Arsenal)/sizeof(Gun)==Count);
-inline int Cycle(int index,int step) { return (index+Count+step)%Count; }
+inline int Cycle(int index,int step) { return (index+Sidearm+step)%Sidearm; }
 inline float LeanInput(bool left,bool right){ return float(right)-float(left); }
 inline float PitchInput(float y,float scale,bool invert){ return y*scale*(invert?-1.f:1.f); }
 inline float Radius(int w){
@@ -48,6 +49,34 @@ inline float Radius(int w){
 inline float Splash(int w,float distance){
     float radius=Radius(w);
     return radius>0 ? Arsenal[w].damage*std::clamp(1-distance/radius,0.f,1.f) : 0;
+}
+inline int Sector(double x){ return x<2100?0:x<6500?1:x<9600?2:3; }
+struct Injury {
+    float health[4]={35,28,35,28};
+    bool strike(int index,float damage){
+        if(index<0 || index>3 || health[index]<=0) return false;
+        health[index]=std::max(0.f,health[index]-damage);
+        return health[index]==0;
+    }
+    int legs() const { return (health[0]>0)+(health[2]>0); }
+    int arms() const { return (health[1]>0)+(health[3]>0); }
+    bool neutral() const { return !arms() || (!legs() && !health[3]); }
+};
+struct Armour {
+    float hull=1400, tracks=180, turret=260, jam=0;
+    bool hit(int region,float amount){
+        if(hull<=0) return false;
+        if(region==1) tracks=std::max(0.f,tracks-amount);
+        if(region==2 && turret>0){
+            turret=std::max(0.f,turret-amount);
+            if(turret==0) jam=7;
+        }
+        hull=std::max(0.f,hull-amount*(region==3?2.75f:.65f));
+        return hull<=0;
+    }
+};
+inline bool detectable(bool dark,bool flashlight,bool shooting,double distance){
+    return !dark || flashlight || shooting || distance<365;
 }
 inline int Limb(int id) {
     if(id==17) return 3;
@@ -93,15 +122,27 @@ inline float Blast(float cm) { return 185.f*std::clamp(1-cm/560.f,0.f,1.f); }
 
 // Centimetres. Each lane includes both ends of a ramp and the floor beneath it.
 struct District {
-    static constexpr int width=84, depth=29, plane=width*depth, cells=3*plane;
+    static constexpr int width=144, depth=57, plane=width*depth, cells=3*plane;
     static constexpr int missing=-2000;
     struct Tile { int z=missing, distance=-1, next=-1; bool occupied=false; };
     std::vector<Tile> tiles=std::vector<Tile>(cells);
     std::vector<int> queue=std::vector<int>(cells);
     static int x(int i){ return (i%width-19)*100; }
-    static int y(int i){ return ((i%plane)/width-14)*100; }
+    static int y(int i){ return ((i%plane)/width-28)*100; }
     static int ground(int a,int b,int tier){
         int side=std::abs(b);
+        if(a<=6500 && side>1400) return missing;
+        if(a>6400){
+            if(tier==0){
+                if(side>=2100 && side<=2600 && a>=7400 && a<8100) return missing;
+                return 0;
+            }
+            if(tier==1){
+                if(side>=2200 && side<=2500 && a>=7400 && a<8600) return (a-7400)/3;
+                if((side>=2100 && a>=8600 && a<=12100) || (a>=11600 && a<=12100)) return 400;
+            }
+            return missing;
+        }
         if(tier==0){
             if(side>=1000 && side<=1400 && a>=-1700 && a<-1000) return missing;
             return 0;
@@ -122,7 +163,7 @@ struct District {
         int result=-1;
         float best=1.e10f;
         int cx=std::clamp(int(std::round(px/100))+19,0,width-1);
-        int cy=std::clamp(int(std::round(py/100))+14,0,depth-1);
+        int cy=std::clamp(int(std::round(py/100))+28,0,depth-1);
         for(int j=std::max(0,cy-4);j<=std::min(depth-1,cy+4);j++)
         for(int k=std::max(0,cx-4);k<=std::min(width-1,cx+4);k++)
         for(int i=j*width+k;i<cells;i+=plane){

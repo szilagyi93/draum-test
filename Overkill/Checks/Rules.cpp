@@ -38,6 +38,12 @@ int main() {
     Night::District map;
     int start=map.nearest(-1700,0,0), top=map.nearest(6000,0,800);
     assert(start>=0 && top>=0 && map.tiles[top].z==800);
+    int basin=map.nearest(11800,0,400);
+    assert(basin>=0 && map.tiles[basin].z==400);
+    map.route(basin);
+    assert(map.tiles[start].distance>130 && map.tiles[top].distance>0);
+    map.route(start);
+    assert(map.tiles[basin].distance>130);
     for(int pass=0;pass<2;pass++){
         map.route(top);
         int i=start;
@@ -64,7 +70,7 @@ int main() {
     assert(Night::Slider(0,.3f)==.1f && Night::Slider(0,.47f)==4.f);
     assert(Night::InitialSensitivity(1,false)==1.8f && Night::InitialSensitivity(1,true)==1);
     assert(Night::InitialSensitivity(.74f,false)==.74f);
-    assert(Night::Count==20 && Night::Cycle(19,1)==0 && Night::Cycle(0,-1)==19);
+    assert(Night::Count==21 && Night::Cycle(19,1)==0 && Night::Cycle(0,-1)==19);
     assert(Night::PitchInput(2,.5f,false)==1 && Night::PitchInput(2,.5f,true)==-1);
     assert(Night::Limb(17)==3 && Night::Limb(5)==0 && Night::Limb(9)==1 && Night::Limb(16)==-1);
     for(int w=0;w<Night::Count;w++){
@@ -77,5 +83,20 @@ int main() {
     assert(Night::LeanInput(true,false)==-1 && Night::LeanInput(false,true)==1);
     assert(Night::LeanInput(false,false)==0 && Night::LeanInput(true,true)==0);
     assert(Night::Pigment(35)==Night::Pigment(33) && Night::Pigment(33)!=Night::Pigment(32));
+    Night::Heat body{70};
+    Night::Injury injuries;
+    assert(injuries.strike(0,56) && injuries.legs()==1);
+    assert(!injuries.strike(0,99));
+    assert(injuries.strike(2,56) && injuries.legs()==0 && !injuries.neutral());
+    assert(injuries.strike(1,56) && injuries.arms()==1);
+    assert(injuries.strike(3,56) && injuries.neutral() && !injuries.arms());
+    assert(body.life==70 && !body.Step(3));
+    assert(Night::Sector(2099)==0 && Night::Sector(2200)==1 && Night::Sector(6600)==2 && Night::Sector(12100)==3);
+    assert(!Night::detectable(true,false,false,560));
+    assert(Night::detectable(true,true,false,750) && Night::detectable(true,false,true,670));
+    Night::Armour tankBoss;
+    assert(!tankBoss.hit(1,180) && !tankBoss.tracks);
+    assert(!tankBoss.hit(2,265) && tankBoss.jam==7);
+    assert(tankBoss.hit(3,530) && !tankBoss.hit(0,1));
     puts("OVERKILL_RULES_OK");
 }

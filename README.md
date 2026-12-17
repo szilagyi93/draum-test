@@ -18,9 +18,17 @@ Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést 
 - OVERKILL.bat -Package külön Windows Development buildet készít az Overkill\Archive mappába és elindítja. A teljes kimeneti mappát tartsd együtt.
 - Hiba esetén a fordítási kimenetet és az Overkill\Saved\Logs mappát ellenőrizd.
 
+## IRON BASIN
+
+A CARGO 77 felirat alatt menj át a tankudvarba. Az oldalsó rámpák a felső átkelőre vezetnek. A győzelemhez állítsd meg az öt hullámot és semmisítsd meg az ellenséges T-91 tankot. Ha a lánctalp tönkremegy, a tank megáll. A torony sérülésével hét másodpercre elnémíthatod az ágyút. A narancssárga gyenge pontok találata sokkal többet sebez. Az EMP öt másodperces zavarást okoz. A KITÉRÉS feliratnál mozdulj ki a célrögzítésből.
+
+A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. A festék önállóan fénylik, a legutóbbi hat találat színes fényt is vet. Minden testrészen az utolsó festékfolt marad meg, amíg a testrész a pályán van.
+
+A kézre és lábra célzott közvetlen találatok külön sérülést okoznak. Két láb nélkül az ellenfél egy helyben marad, de fegyverrel még tüzelhet. A harcképtelen ellenfél élve maradhat, a hullám továbblép. Égés, robbanás és törzstalálat továbbra is halálos lehet.
+
 ## VOLT 09
 
-Enter után öt hullámban 35 ellenfél érkezik. A VOLT 09 mögött találod a CARGO 77 rakodóudvart. A két oldalsó erkélyen át újabb rámpák vezetnek fel a SKYLINE hídra. Az utolsó két ellenfél irányát és távolságát a célkereszt körül látod. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden kiiktatás 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
+Enter után öt hullámban 35 ellenfél érkezik. A VOLT 09 mögött találod a CARGO 77 rakodóudvart. A két oldalsó erkélyen át újabb rámpák vezetnek fel a SKYLINE hídra. Az utolsó két ellenfél irányát és távolságát a célkereszt körül látod. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden még harcképes ellenfél megölése 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
 
 ## Kezelés
 
@@ -28,6 +36,7 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 | Alapgomb | Funkció |
 | --- | --- |
+| G | M-8 félautomata pisztoly, ismét megnyomva visszaváltás |
 | WASD, Shift, dupla Space, X | Mozgás, sprint, dupla ugrás, kitérés |
 | Q / E nyomva | Kihajolás balra / jobbra. A fejedet ilyenkor is eltalálhatják. |
 | Bal és jobb egérgomb | Tűz és célzás |
