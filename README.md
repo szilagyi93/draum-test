@@ -1,22 +1,38 @@
-# Plasma City — Blackout
+# Plasma City • Utolsó adás
 
-Külső nézetes 3D-s cyberpunk küldetés a meglévő Draum-városban. A szabad barangolás megmarad. A visszaszámlálás csak a jel aktiválásakor indul.
+![Játékkép a Ködpiacról](last-signal/market.png)
 
-## Indítás WSL-ben
+Egyjátékos, váll fölötti cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A három befejezés egyikéhez legalább három összekötő bizalmát kell megszerezned. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
 
-A gépre telepített Draum CLI és Node.js 22 szükséges. A modell súlyait a repó nem tartalmazza.
+## Windows
 
-1. Indítsd el a Qwen4-35B-A3B modellt a helyi Basalt szerveren. A http://127.0.0.1:8080/v1/models listában a név tartalmazza a Qwen4 azonosítót.
-2. A projekt gyökerében futtasd a `make qwen4` parancsot. Ha a 8731-es porton már fut a kompatibilis helyi proxy, ezt hagyd ki. A verziózott híd csak helyi HTTP eredetet fogad el.
-3. Másik terminálban futtasd a `curl http://127.0.0.1:8731/health` parancsot. Ellenőrizd az ok és model mezőket, majd `make dev`. Nyisd meg a http://127.0.0.1:3090 címet.
-4. F-fel kezdeményezhetsz szöveges beszélgetést. A tesztmódot a böngésző plasmaMockLlm beállítása kapcsolja be. A régi hangszolgáltatás külön helyi .tools telepítést igényel, a szöveges játékhoz nem kell.
+1. A [ZIP-csomagot](https://github.com/szilagyi93/draum-test/archive/refs/heads/last-signal.zip) teljesen bontsd ki, például a `C:\AI\game` alá.
+2. [Node.js 22 vagy frissebb](https://nodejs.org/) kell **Windowsra**. A hordozható node.exe a START.cmd mellé is betehető. Nincs npm install, WSL vagy Draum függőség.
+3. Ha AI-val játszol, indítsd el a Qwen 4 modellt a Basaltban a 8080-as porton. A szerver a `http://127.0.0.1:8080/v1/models` listából a Qwen4 nevű modellt keresi. A súlyok nincsenek a csomagban. A régi 8731-es proxy nem szükséges.
+4. A kibontott repóban nyisd meg a **last-signal** mappát, és kattints duplán a **START.cmd** fájlra. A helyi játék címe [127.0.0.1:8787](http://127.0.0.1:8787). Hagyd nyitva a terminált. Leállítás Ctrl+C-vel.
+5. A menü alján ellenőrizd a modell nevét. A sikeres modellfelismerés után Naránál próbáld ki a szabad szöveges párbeszédet. A küldetés akkor is indítható, ha nincs válasz. A fix nyitómondat a küldetésleírás része.
 
-## A bevetés
+A korábbi Draum-projekt és a Blackout változat fájljai megmaradtak. Ehhez a demóhoz csak a last-signal mappa kell. Más rendszeren ugyanebben a mappában `node server.cjs`, majd nyisd meg a helyi címet.
 
-WASD és egér, Shift futás, Space ugrás. Menj előre hét métert, a türkiz jelnél nyomj E-t. 95 másodperced és három életed van. Előbb a keleti, majd a nyugati relénél tartsd lenyomva az E-t 1,6 másodpercig. Kerüld a piros köröket, vagy R-rel bénítsd meg a drónokat 3,5 másodpercre. Az EMP kilenc másodperc alatt töltődik újra.
+## Az első perc
 
-Kérdezd Marlow-t és Sable-t a drónkódról. Ha az NPC válaszában elárulja a saját kódját, az adott őr végleg kikapcsol erre a bevetésre. A beszélgetés alatt a küldetés órája áll. Modell nélkül is végig lehet jutni az EMP-vel. Középen E-vel visszaadhatod az emlékeket, X-szel törölheted az archívumot. Az eredmény után R új bevetést készít elő.
+Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térképen a piros őr, a sárga célpont, a türkiz szövetséges vagy bénult ellenfél. A kapunál választhatsz tartós fejlesztést. Halál után az aktuális körzet indul újra. Az oldal újratöltése új játékot kezd.
 
-## Ellenőrzés
+| Billentyű | Művelet |
+| --- | --- |
+| WASD, Shift | Mozgás, futás |
+| Egér, jobb / bal gomb | Nézet, célzás / tüzelés |
+| Bal és jobb nyíl, szóköz | Fordulás és lövés egérzár nélkül |
+| C vagy bal Ctrl | Lopakodás, alacsony fedezék |
+| F | Csendes kiiktatás közelről, ha az őr nem figyel vagy bénult |
+| Q, H, R | EMP, gyógyítás, újratöltés |
+| E | Beszélgetés, terminál, kijárat |
+| P, M | Szünet és súgó, hang |
 
-`draum check`, majd `draum playtest`. A Blackout teszt az NPC-válaszokat közvetlenül szimulálja. Az élő modell külön ellenőrzéséhez beszélj Marlow-val bevetés közben, és figyeld a kódszámlálót és az O panelt.
+Az Üvegkertben és az Archívumban maradj a türkiz zónában, amíg az átvitel befejeződik. A Rozsdatelepen a második töltet után rögtön indulj a kapuhoz. Az Őr pajzsát a generátor kiiktatásával törheted át. A vörös körből azonnal fuss ki.
+
+## AI és ellenőrzés
+
+Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A szerver a szerepet, a küldetés fázisát, a szövetségesek nevét, a legutóbbi nyolc üzenetet és az új szöveget küldi a helyi modellnek. A segítséget csak a modell kifejezett logikai igenje aktiválja. A játék határozza meg a hatást. Az őrök mozgása és harca helyi játékszabályokon alapul. Nincs mikrofonos mód.
+
+A `last-signal` mappában a `node test.cjs` tesztjátékos bemenetekkel végigmegy mind az öt körzeten támogatással és anélkül. Ellenőrzi a halált, az újrakezdést, a rejtvény időtúllépését, a renderelést és a modellválasz kezelését. A teszt nem kér élő modellválaszt. A képen a játék szoftveres 3D-renderelője által rajzolt képkocka látható, a böngészős kezelőfelület nélkül, csökkentett színmélységgel.

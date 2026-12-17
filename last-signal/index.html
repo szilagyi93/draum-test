@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="hu">
+<meta charset="UTF-8">
+<title>Plasma City • Utolsó adás</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#04050b;color:#eff8ff;font-family:Arial,sans-serif;overflow:hidden}
+main{width:min(100vw,177.7778vh);aspect-ratio:16/9;position:absolute;inset:0;margin:auto;container-type:inline-size;overflow:hidden;background:#0a1324}
+canvas,#hud,#panel{position:absolute;inset:0;width:100%;height:100%}canvas{image-rendering:pixelated}
+#hud{pointer-events:none;display:none;font:700 1.05cqw monospace;text-shadow:0 2px 3px #000}
+#hud>div{position:absolute}
+#task,#status,#gun,#map{background:linear-gradient(100deg,#060916ed,#101630ad);padding:1cqw 1.3cqw;border-left:.23cqw solid #62ffeb;clip-path:polygon(0 0,100% 0,100% calc(100% - 1cqw),calc(100% - 1cqw) 100%,0 100%)}
+#task{top:3%;left:2%;max-width:45%;line-height:1.55}#status{bottom:4%;left:2%}#gun{bottom:4%;right:2%;text-align:right}
+#map{right:2%;top:3%;width:12cqw;height:12cqw;border:1px solid #47ffe466;background:linear-gradient(90deg,transparent 49%,#50e5ff55 50%,transparent 51%),linear-gradient(transparent 49%,#50e5ff55 50%,transparent 51%),#050a1dbb}
+#map i{position:absolute;transform:translate(-50%,-50%);font-style:normal}
+#info{top:15%;width:100%;text-align:center;font-size:1.4cqw;color:#ffdd79}
+#hint{width:100%;bottom:18%;text-align:center;color:#ffdf7b;font-size:1.2cqw}
+#ret{top:50%;left:50%;transform:translate(-50%,-50%);font:2.1cqw monospace;line-height:1}
+#marker{transform:translate(-50%,-100%);color:#ffdc62;text-align:center;white-space:nowrap;font-size:1.2cqw}
+#marker b{font-size:2cqw}#health{width:16cqw;height:.5cqw;background:#613044;margin:.55cqw 0}#fill{height:100%;background:#56ffe2}
+#task strong,#gun strong{font:900 italic 1.43cqw Arial}
+em{color:#54ffe5;font-style:normal}#panel{display:flex;align-items:center;padding:5%;background:linear-gradient(90deg,#050617ed 0%,#090921bd 40%,#08081722 90%)}
+#panel.center{justify-content:center;text-align:center;background:#050615bf}
+article{width:49%;max-height:99%;overflow:auto}
+.center article{width:67%;padding:2.4cqw;background:#0b0e21ef;border-top:.22cqw solid #5affec}
+h1,h2{font-weight:1000;font-style:italic;line-height:.89;letter-spacing:-.06em;margin:1.45cqw 0}
+h1{font-size:7.8cqw;text-shadow:.27cqw .38cqw #612264}h1 span{display:block;color:#ff6641}h2{font-size:3.7cqw}
+p{font-size:1.3cqw;line-height:1.5;color:#e0e5f7;margin:1.15cqw 0}
+small{display:block;color:#68ffe5;font:700 1.02cqw monospace;letter-spacing:.13cqw}
+button,input{font:700 1.18cqw Arial;padding:1.12cqw 1.55cqw;border:1px solid #63ffe996;color:white;background:#162337;margin:.4cqw .36cqw .4cqw 0}
+button{cursor:pointer}button:first-of-type,button:hover{background:#68ffe4;color:#071727;border-color:transparent}
+input{width:70%;color:#fff;background:#060a18}
+#log{max-height:15cqw;overflow:auto;text-align:left;background:#040713;padding:.8cqw 1.2cqw;margin:1cqw 0}
+#log p{font-size:1.16cqw;white-space:pre-wrap;margin:.5cqw 0}
+#log .you{color:#ffbf65}#log .error{color:#ff7575}
+#seq{font:700 3.2cqw monospace;letter-spacing:.55cqw;margin:2cqw 0}
+#seq span{color:#ff9b50}#ai{font:1cqw monospace;color:#ffe69d;margin-top:.7cqw}
+</style>
+<main>
+<canvas id="screen" width="768" height="432"></canvas>
+<div id="hud">
+ <div id="task"></div><div id="map"></div><div id="status"><span id="hp"></span><div id="health"><div id="fill"></div></div><span id="kits"></span></div>
+ <div id="gun"></div><div id="info"></div><div id="hint"></div><div id="marker"></div><div id="ret">+</div>
+</div>
+<div id="panel"><article id="card"></article></div>
+</main>
+<script src="engine.js"></script>
+<script src="play.js"></script>
+</html>

@@ -1,0 +1,644 @@
+// Software 3D rasterizer. Camera-space clipping, reciprocal depth and wet pavement.
+function renderer(W,H){
+const N=W*H, pixels=new Uint32Array(N), depth=new Float32Array(N), out=new Uint8ClampedArray(N*4)
+let X,Y,Z,C,S,F,hz,far=115, fog=0x663565,lights=[],clock
+const rgb=(r,g,b)=>(Math.min(255,r)<<16)|(Math.min(255,g)<<8)|Math.min(255,b)
+function mix(a,b,t){
+ const s=1-t
+ return (((a>>16)*s+(b>>16)*t)<<16)|((((a>>8)&255)*s+((b>>8)&255)*t)<<8)|((a&255)*s+(b&255)*t)
+}
+function tint(a,t){return rgb((a>>16)*t,((a>>8)&255)*t,(a&255)*t)}
+function start(cam,time,sky){
+ X=cam.x;Y=cam.y;Z=cam.z;C=Math.cos(cam.a);S=Math.sin(cam.a);F=W*cam.f;hz=H*.415+cam.pitch*F;clock=time;fog=sky;lights=[]
+ depth.fill(0)
+ for(let y=0;y<H;y++){
+  let col=mix(0x080820,fog,Math.min(1,Math.max(0,1+(y-hz)/H*2)))
+  pixels.fill(col,y*W,(y+1)*W)
+ }
+}
+function view(x,y,z){return [(x-X)*C-(z-Z)*S,y-Y,(x-X)*S+(z-Z)*C]}
+function project(x,y,z){const [u,v,d]=view(x,y,z);return [W/2+F*u/d,hz-F*v/d,d]}
+function lamp(x,y,z,r,color,power=.6){
+ const [u,v,d]=project(x,y,z)
+ if(d>.6&&d<far) lights.push([u,v,Math.min(W*.32,r*F/d),color,power,d])
+}
+const L=new Float32Array(H),R=new Float32Array(H),A=new Float32Array(H),B=new Float32Array(H)
+function face(points,color,lit=false){
+ let p=[],prev=points[points.length-1],min=H,max=0,dist=0
+ for(let v of points){
+  if((prev[2]<.12)!=(v[2]<.12)){
+   let t=(.12-prev[2])/(v[2]-prev[2])
+   p.push([prev[0]+t*(v[0]-prev[0]),prev[1]+t*(v[1]-prev[1]),.12])
+  }
+  if(v[2]>=.12)p.push(v)
+  prev=v
+ }
+ if(p.length<3)return
+ for(let i=0;i<p.length;i++){
+  const [x,y,z]=p[i],u=W*.5+x*F/z,v=hz-y*F/z
+  p[i]=[u,v,1/z];min=Math.min(min,v);max=Math.max(max,v);dist+=z
+ }
+ min=Math.max(0,Math.ceil(min));max=Math.min(H,Math.ceil(max))
+ if(min>=max)return
+ const f=Math.min(.97,dist/p.length/far)
+ color=mix(color,fog,f*(lit?.45:.96))
+ prev=p[p.length-1]
+ L.fill(W+1,min,max);R.fill(-1,min,max)
+ for(let v of p){
+  let a=v,b=prev;prev=v
+  if(a[1]>b[1])[a,b]=[b,a]
+  let lo=Math.max(min,Math.ceil(a[1])),hi=Math.min(max,Math.ceil(b[1]))
+  for(let y=lo;y<hi;y++){
+   let t=(y-a[1])/(b[1]-a[1]),x=a[0]+t*(b[0]-a[0]),q=a[2]+t*(b[2]-a[2])
+   if(x<L[y]){L[y]=x;A[y]=q}
+   if(x>R[y]){R[y]=x;B[y]=q}
+  }
+ }
+ for(let y=min;y<max;y++){
+  const x0=Math.max(0,Math.ceil(L[y])),x1=Math.min(W,Math.ceil(R[y]))
+  const dq=(B[y]-A[y])/(R[y]-L[y]||1)
+  let q=A[y]+(x0-L[y])*dq,i=y*W+x0
+  for(let x=x0;x<x1;x++,i++,q+=dq)if(depth[i]<q){pixels[i]=color;depth[i]=q}
+ }
+}
+function box(x,y,z,w,h,d,col,a=0,lit=false){
+ const dx=x-X,dz=z-Z,cz=dx*S+dz*C,cx=dx*C-dz*S,r=(w+d)*.54
+ if(cz+r<.12||cz-r>far||Math.abs(cx)>r+(cz+r)*W*.5/F)return
+ let c=Math.cos(a),s=Math.sin(a),ux=c*w*.5,uz=-s*w*.5,vx=s*d*.5,vz=c*d*.5
+ const low=y-h*.5,high=y+h*.5
+ const v=(i,j,k)=>view(x+i*ux+k*vx,j,z+i*uz+k*vz)
+ let b=[v(-1,low,-1),v(1,low,-1),v(1,low,1),v(-1,low,1)]
+ let t=[v(-1,high,-1),v(1,high,-1),v(1,high,1),v(-1,high,1)]
+ let u=dx*c-dz*s,l=dx*s+dz*c
+ function side(i,j,shade){face([b[i],b[j],t[j],t[i]],lit?col:tint(col,shade),lit)}
+ if(l>d*.5)side(0,1,1)
+ if(l< -d*.5)side(2,3,.84)
+ if(u>w*.5)side(0,3,.64)
+ if(u< -w*.5)side(1,2,.77)
+ if(Y>high)face(t,lit?col:tint(col,1.42),lit)
+ if(Y<low)face(b,lit?col:tint(col,.45),lit)
+}
+function line3(x,y,z,x2,y2,z2,color,width=1){
+ const a=project(x,y,z),b=project(x2,y2,z2)
+ if(a[2]<.1||b[2]<.1)return
+ const n=Math.min(1500,Math.ceil(Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))))
+ for(let i=0;i<=n;i++){
+  const t=i/(n||1),u=Math.round(a[0]+(b[0]-a[0])*t),v=Math.round(a[1]+(b[1]-a[1])*t),q=(1-t)/a[2]+t/b[2]
+  if(u>=0&&u<W&&v>=0&&v<H&&depth[v*W+u]<q+.001)pixels[v*W+u]=color
+ }
+}
+function finish(){
+ for(const [u,v,r,col,p,d] of lights){
+  if(u<0||u>=W||v<0||v>=H||depth[(v|0)*W+(u|0)]>1/Math.max(.1,d-.65))continue
+  for(let y=Math.max(0,v-r|0);y<Math.min(H,v+r);y++){
+   let dy=(y-v)/r
+   for(let x=Math.max(0,u-r|0);x<Math.min(W,u+r);x++){
+    let dx=(x-u)/r,t=1-dx*dx-dy*dy
+    if(t>0){
+     let i=y*W+x,a=pixels[i],k=t*t*t*p
+     pixels[i]=rgb((a>>16)+(col>>16)*k,(a>>8&255)+(col>>8&255)*k,(a&255)+(col&255)*k)
+    }
+   }
+  }
+ }
+ // Mirror the light field about the foot of the nearest facade on each ray.
+ for(let x=0;x<W;x++){
+  let base=hz|0
+  for(let y=H-1;y>hz;y--)if(depth[y*W+x]>(y-hz)/(F*Y)){base=y;break}
+  for(let y=Math.max(0,Math.ceil(hz));y<H;y++){
+   let i=y*W+x,q=(y-hz)/(F*Y)
+   if(depth[i]>q)continue
+   let d=1/q,lat=(x-W/2)*d/F,wx=X+S*d+C*lat,wz=Z+C*d-S*lat
+   let gravel=((Math.imul(i,23173)^Math.imul(y,75839))&255)/255
+   let road=Math.abs(wx),stripe=Math.abs(road-4.7)<.085||road<.055&&Math.abs(wz%6)<3
+   let a=stripe?0xbc8567:road>5?0x302941:0x17172c
+   if(road>5&&(Math.abs(wx%2)<.04||Math.abs(wz%2)<.04))a=0x100f22
+   if(Math.abs(road-5)<.055)a=0x42c8cf
+   let sy=Math.max(0,Math.min(H-1,Math.floor(2*base-y+gravel*7))),sx=Math.min(W-1,Math.max(0,x+Math.floor(gravel*5-2)))
+   let b=pixels[sy*W+sx],k=.13+.33*gravel
+   pixels[i]=mix(mix(a,b,k),fog,Math.min(1,d/100))
+  }
+ }
+ for(let i=0;i<N;i++){
+  const c=pixels[i];out[4*i]=c>>16;out[4*i+1]=c>>8&255;out[4*i+2]=c&255;out[4*i+3]=255
+ }
+ return out
+}
+return {start,box,lamp,line3,finish,project,depth,W,H}
+}
+
+const TAU=Math.PI*2, sin=Math.sin,cos=Math.cos, clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
+function rng(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)}
+const ice=0x40faff,pink=0xff268d,gold=0xffc346,red=0xff3649,white=0xeaffff
+const hues=[pink,ice,gold,0x68ff9e,0xab7aff]
+const districts=['KÖDPIAC','ÜVEGKERT','ROZSDATELEP','ARCHÍVUM','ÉGI KIKÖTŐ']
+const glyphs={A:'010101111101101',B:'110101110101110',C:'111100100100111',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'111100101101111',H:'101101111101101',I:'111010010010111',J:'001001001101111',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'101111111111101',O:'111101101101111',P:'111101111100100',Q:'111101101111001',R:'110101110101101',S:'111100111001111',T:'111010010010010',U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111','7':'111001010010010','0':'111101101101111'}
+function city(){
+ let rnd=rng(411),groups=[],walls=[],cur
+ function group(x,z){cur={x,z,boxes:[],lights:[],lines:[]};groups.push(cur)}
+ function b(...args){cur.boxes.push(args)}
+ function l(...args){cur.lights.push(args)}
+ function wall(x,z,w,d,h,col){walls.push({x,z,w,d,h});b(x,h/2,z,w,h,d,col)}
+ function sign(x,y,z,word,s,col){
+  b(x,y,z,(word.length*4+1)*s,7*s,.24,0x100c27)
+  b(x,y-3.6*s,z,(word.length*4+1)*s,.065,.25,col,0,true)
+  for(let j=0;j<word.length;j++){
+   const data=glyphs[word[j]]
+   for(let i=0;i<15;i++)if(data[i]==='1')b(x+(j*4+i%3-word.length*2+1.5)*s,y+(2-(i/3|0))*s,z-.15,s*.91,s*.91,.08,col,0,true)
+  }
+  l(x,y,z-.3,s*12,col,.48)
+ }
+ for(let i=-2;i<33;i++){
+  const z=i*12, sector=clamp(Math.floor(z/72),0,4)
+  for(const s of [-1,1]){
+   const x=s*(10+rnd()*3),h=10+rnd()*24,accent=hues[(sector+(s===1?1:0))%5]
+   group(x,z)
+   const base=[0x201935,0x161b34,0x261731,0x111831][i+2&3]
+   wall(x+s*4,z,8,11.8,h,base)
+   b(x-s*.25,2.1,z,.45,4.2,11.9,0x101329)
+   for(let j=0;j<5;j++){
+    const zz=z+j*2.2-4.4
+    b(x-s*.53,2,zz,.12,3,1.92,j%3===0?0x285065:0x492649)
+    b(x-s*.6,2.85,zz,.12,.08,1.92,accent,0,true)
+    for(let k=0;k<4;k++)b(x-s*.61,.65+k*.28,zz,.1,.06,2,0x12162b)
+   }
+   b(x-s*1.1,4.22,z,2.3,.32,11.8,0x13182d)
+   b(x-s*2.28,4.2,z,.06,.12,11.8,accent,0,true)
+   l(x-s*2.35,4.2,z,4,accent,.54)
+   for(let k=5;k<h-1;k+=2.3){
+    b(x-s*.06,k,z,.24,.14,11.9,0x50516a)
+    for(let j=-4;j<=4;j+=2){
+     const c=rnd()>.72?(rnd()>.5?0xffbe7b:0x4abbd8):0x303252
+     b(x-s*.08,k+1,z+j,.19,1.25,1.42,c)
+    }
+   }
+   b(x-s*.22,h*.51,z+5.4,.48,h,.35,0x38344c)
+   b(x-s*.5,h*.51,z+5.4,.08,h,.09,accent,0,true)
+   if(i%2===(s===1?0:1)||i===0){
+    sign(x-s*2.4,6.1,z+3,['NOVA','KAI','ECHO','RAMEN','ION','VOID','ZEN','NEON'][(i+8+(s===1?2:0))%8],.31,accent)
+   }else{
+    b(x-s*.8,8.5,z,1.8,7,1.65,0x120e29)
+    for(let j=0;j<5;j++)b(x-s*1.75,6+j*1.3,z,.18,.89,1.2,accent,0,true)
+   }
+   // Service deck and high-rise silhouettes
+   const high=35+rnd()*46
+   b(s*23,high/2,z,11,high,10,0x171731)
+   b(s*17.4,high*.5,z,.2,high,.32,accent,0,true)
+   if(i%2===0){
+    b(s*6.2,3.8,z+4,.14,7.6,.14,0x302937)
+    b(s*5,7.6,z+4,2.6,.15,.22,0x464263)
+    b(s*4.3,7.49,z+4,1.25,.09,.24,white,0,true)
+    l(s*4.3,7.4,z+4,2,ice,.7)
+   }
+  }
+  group(0,z)
+  if(i%3===1){
+   for(let k=0;k<4;k++)for(let j=0;j<12;j++){
+    const y=n=>9+k*.31-2.2*sin(n*Math.PI/12)
+    cur.lines.push([-12+j*2,y(j),z+k*.5,-10+j*2,y(j+1),z+k*.5,0x090d1e])
+   }
+   sign(0,8.8,z+2,['DISTRICT','NIGHT','KAI','ORBIT','EDEN'][sector],.36,hues[sector])
+  }
+  if(i%3===2){
+   b(0,12,z,26,3,5,0x1b1933)
+   for(let j=-10;j<=10;j+=2)b(j,12,z-2.55,1.6,1.4,.15,0x48839c)
+   b(0,10.45,z-2.55,25,.13,.15,pink,0,true)
+  }
+ }
+ for(let d=0;d<5;d++){
+  const a=d*72
+  for(let [x,z,w,h] of [[-4,14,3,1.4],[2,21,3.7,1.1],[6,33,2,2.5],[-2,39,4,1.35],[-6,51,2,2.4],[3,56,4,1.5],[0,63,2.8,1.1]]){
+   group(x,z+a)
+   wall(x,z+a,w,1.7,h,0x34304a)
+   for(const s of [-1,1]){
+    b(x+s*(w/2-.14),h*.5,z+a,.19,h+.06,1.82,0x111729)
+    b(x,h*.75,z+a+s*.87,w-.65,.085,.035,gold,0,true)
+   }
+   b(x,h+.04,z+a,w,.08,1.75,0x54516b)
+   for(let j=0;j<5;j++)b(x-.5+j*.23,h*.4,z+a-.87,.13,.32,.045,0x16182b)
+  }
+  // District landmarks. Keep a wide route along the centerline.
+  for(let side of [-1,1])for(let n=0;n<4;n++){
+   const x=side*8.15,z=a+9+n*16
+   group(x,z)
+   if(d===0){
+    wall(x,z,2.4,4,1.12,0x542a48)
+    b(x,2.75,z,3.8,.22,4.6,0xb62353)
+    for(let i=-2;i<=2;i++){
+     b(x-side*1.89,2.49,z+i*.88,.12,.48,.8,i%2?0xf93d5c:0xffdd9b)
+     b(x-side*1.65,2.08,z+i*.88,.29,.45,.29,gold,0,true)
+     b(x-side*.8,1.24,z+i*.66,.5,.28,.51,i%2?0x5ca78a:0xeb7245)
+    }
+    for(let s of [-1,1])b(x,1.7,z+s*1.9,.12,2.3,.12,0x303047)
+    l(x-side*1.95,2,z,2.5,gold)
+   }else if(d===1){
+    wall(x,z,2.1,2.1,.78,0x19434f)
+    b(x,2,z,.33,3,.33,0x202236)
+    for(let k=0;k<32;k++){
+     const j=rnd()*6.28,rad=rnd()*2.5
+     b(x+cos(j)*rad,4.6-rad*.42+rnd(),z+sin(j)*rad,1.23,.7,.98,[0x008878,0x39e7a5,0xaafaaf,0x0e665e][k%4],j)
+    }
+    l(x,3.2,z,4,0x52ffa3)
+   }else if(d===2){
+    wall(x,z,3,5,4,0x873936)
+    for(let j=0;j<11;j++)b(x-side*1.57,2,z-2.4+j*.48,.18,4,.14,0xbf603f)
+    for(let j=0;j<3;j++)b(x,6+j*.67,z,1.2,.51,16,0x804353)
+    b(x,3.8,z-2.56,2.7,.1,.2,gold,0,true)
+   }else if(d===3){
+    wall(x,z,2,4,9,0x17142e)
+    for(let j=0;j<25;j++)b(x-side*1.04,.4+j*.34,z,.15,.06,3.8,j%4?0x514b93:ice,0,true)
+    l(x-side*1.3,3,z,3,ice)
+   }else{
+    wall(x,z,2.5,2.5,1.8,0x373453)
+    b(x,5,z,.45,10,.45,0x19152d)
+    b(x,10,z,1,1,1,red,0,true)
+    l(x,10,z,3,red)
+   }
+  }
+  group(0,a+70)
+  for(let s of [-1,1]){
+   wall(s*8,a+70,2,2,8,0x232136)
+   b(s*6.92,4,a+70,.12,8,2,red,0,true)
+  }
+  b(0,8,a+70,19,1,2,0x303849)
+  sign(0,8,a+68.8,'GATE',.24,white)
+ }
+ return {groups,walls}
+}
+function human(r,o,t,hero=false){
+ const a=o.a,s=sin(a),c=cos(a),stride=o.walk?sin(t*11)*.32:0
+ const y=o.low?-.38:0,coat=hero?0x252339:o.npc?0x2d6877:0x471f38,neon=hero?ice:o.npc?gold:red
+ const b=(x,h,z,w,v,d,col,lit=false,ang=0)=>r.box(o.x+x*c+z*s,h+y,o.z-x*s+z*c,w,v,d,col,a+ang,lit)
+ for(const i of [-1,1]){
+  b(i*.146,.37-y*.5,i*stride,.225,.70+y,.27,0x101325)
+  b(i*.146,.14-y,i*stride+.04,.25,.25,.39,0x20243a)
+  b(i*.146,.43-y*.5,i*stride,.235,.08,.28,0x464864)
+ }
+ b(0,.91,0,.54,.42,.4,coat)
+ b(0,1.24,0,.61,.58,.4,coat)
+ b(0,1.02,0,.63,.11,.44,0x0d1020)
+ b(0,1.68,0,.39,.42,.39,0x17182a)
+ b(0,1.78,-.03,.44,.28,.44,hero?0x43304a:0x28223a)
+ b(0,1.68,.207,.4,.092,.04,neon,true)
+ b(0,1.46,0,.69,.19,.52,hero?0xff7034:coat)
+ for(const i of [-1,1]){
+  b(i*.37,1.31,.06,.21,.35,.32,coat)
+  b(i*.37,1.39,.025,.235,.145,.36,hero?0xff8a35:0x55516a)
+  b(i*.37,1.28,-.109,.19,.045,.02,neon,true)
+ }
+ if(hero){
+  b(0,1.2,-.25,.48,.54,.17,0x101426)
+  b(0,1.19,-.344,.36,.38,.03,0x263552)
+  for(let j=-1;j<2;j++)b(j*.082,1.21,-.37,.043,.19-.045*Math.abs(j),.02,ice,true)
+  for(let k=0;k<3;k++){
+   b(.31,1.13+k*.065,-.216,.1,.028,.05,0xc0ad9d)
+   b(-.08+k*.08,1.84,-.26,.04,.034,.02,0xff8844)
+   b(.04,.81+k*.064,-.237,.22,.025,.04,0x646079)
+  }
+  for(const i of [-1,1]){
+   b(i*.216,1.695,0,.07,.19,.23,0x0a1220)
+   b(i*.205,1.67,-.116,.056,.073,.05,0x77bcc4)
+   b(i*.26,.95,-.23,.16,.17,.13,0x121123)
+   b(i*.36,1.395,-.17,.145,.028,.042,0xffce73)
+   b(i*.14,.25-y,i*stride-.142,.17,.032,.02,0xf07742)
+  }
+  b(.19,1.87,-.13,.027,.29,.035,0x38354f)
+  b(.19,2.02,-.13,.027,.036,.035,red,true)
+  b(0,1.72,-.26,.31,.045,.025,ice,true)
+  b(-.25,1.06,-.34,.105,.76,.045,0xff5929)
+  b(-.25,.55,-.4,.105,.29,.045,gold)
+  for(let i of [-1,1])b(i*.23,.78,-.15,.22,.59,.22,coat)
+ }
+ if(o.npc){for(let i of [-1,1])b(i*.38,1.02,0,.175,.44,.23,coat);return}
+ b(.36,1.25,.39,.17,.19,.56,0x27273a)
+ b(-.09,1.24,.39,.55,.18,.2,0x191c30,false,-.49)
+ b(.35,1.41,.57,.17,.21,.89,0x0c1020)
+ b(.35,1.54,.48,.11,.08,.35,0x45495b)
+ b(.35,1.43,.93,.18,.066,.32,neon,true)
+ if(o.flash>0){b(.35,1.43,1.16,.22,.22,.38,white,true);r.lamp(o.x+.35*c+1.3*s,1.43+y,o.z-.35*s+1.3*c,1.7,gold,1)}
+}
+
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const missions=[
+ ['Nara','piaci futár','Egy céges kommandó elvitte a húgom emlékeit. Szerezd meg az útvonalat a két terminálról!','A második terminál kulcsát adhatod át.','Azonosítsd a szállítmányt','Törd fel a vámkaput'],
+ ['Ivo','kertész','A kert alatt hűtik a lopott emlékeket. Nyisd ki a csapot, aztán védd a szivattyút!','Lassítsd a felmentő osztagot.','Nyisd ki a hűtőkört','Védd a szivattyút'],
+ ['Roza','szökött technikus','Két robbanótöltet kell az acélajtóhoz. Ha mindkettő éles, fuss a kijárathoz!','Adj EMP-támogatást.','Élesítsd az első töltetet','Élesítsd a második töltetet'],
+ ['Sil','archivista','A személyiségmintákban élő emberek vannak. Töltsd át őket a hordozódra.','Kapcsold ki a járőrök érzékelőit.','Keresd ki a foglyokat','Tartsd a kapcsolatot'],
+ ['Ada','diszpécser','A Kikötő Őre blokkolja az adást. Kapcsold le a pajzsot, aztán állítsd meg!','Gyengítsd meg az Őr páncélját.','Kapcsold le a pajzsgenerátort','Győzd le a Kikötő Őrét']
+]
+function createGame(seed=7){
+ const rnd=rng(seed),map=city(),p={x:0,z:0,a:0,hp:100,flash:0,walk:false,low:false}
+ const g={p,map,t:0,stage:0,actors:[],shots:[],sparks:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
+ const walls=map.walls
+ function clear(a,b,y=1.38){
+  let dx=b.x-a.x,dz=b.z-a.z
+  for(let w of walls){
+   if(w.h<y||Math.abs(w.z-a.z)>Math.abs(dz)+w.d)continue
+   let x1=(w.x-a.x-w.w/2)/(dx||1e-8),x2=(w.x-a.x+w.w/2)/(dx||1e-8)
+   let z1=(w.z-a.z-w.d/2)/(dz||1e-8),z2=(w.z-a.z+w.d/2)/(dz||1e-8)
+   if(Math.max(0,Math.min(x1,x2),Math.min(z1,z2))<Math.min(1,Math.max(x1,x2),Math.max(z1,z2)))return false
+  }
+  return true
+ }
+ g.clear=clear
+ function solid(x,z,r=.33,high=0){
+  return walls.some(w=>w.h>high&&Math.abs(z-w.z)<w.d*.5+r&&Math.abs(x-w.x)<w.w*.5+r)
+ }
+ g.move=(o,dx,dz)=>{
+  let x=clamp(o.x+dx,-9.25,9.25),z=clamp(o.z+dz,g.stage*72-1,g.stage*72+68.7)
+  if(!solid(x,o.z))o.x=x
+  if(!solid(o.x,z))o.z=z
+ }
+ g.camera=()=>{
+  const a=p.a,s=sin(a),c=cos(a),back=g.aim?2.95:4.55,side=g.mode==='title'?-1.28:g.aim?.93:1.04
+  let x=p.x,z=p.z,y=(g.aim?1.64:1.93)-(p.low?.4:0)
+  for(let i=1;i<=16;i++){
+   let xx=p.x+(c*side-s*back)*i/16,zz=p.z-(s*side+c*back)*i/16
+   if(solid(xx,zz,.12,y-.05))break
+   x=xx;z=zz
+  }
+  return {x,z,y:y+sin(g.t*74)*g.shake+(p.walk?.026*sin(g.t*11):0),a:a+sin(g.t*53)*g.shake*.2,f:g.aim?.96:.7,pitch:g.pitch}
+ }
+ g.say=(m,t=2)=>{g.msg=m;g.msgTime=t}
+ function enemy(x,z,boss=false){
+  const max=boss?(g.help?420:680):70+g.stage*9
+  const o={x,z,a:Math.PI,hp:max,max,boss,alert:false,flash:0,cool:1+rnd(),walk:false,home:x,offset:rnd()*6,stun:0}
+  g.actors.push(o);return o
+ }
+ g.load=n=>{
+  g.stage=n
+  const z=72*n
+  Object.assign(p,{x:0,z:z+1,a:0,hp:100,low:false,flash:0})
+  const npc={x:-1.6,z:z+6,a:2.86,hp:100,npc:true,flash:0}
+  Object.assign(g,{npc,phase:0,actors:[npc],shots:[],sparks:[],mode:'play',ammo:28,reload:0,rate:0,emp:0,med:2+g.upgrades[1],origin:null,blast:null,blastDelay:2,help:g.allies.includes(n),hack:0,red:0,hit:0,lastHit:0,shake:0,pitch:0,hold:0,wave:0,alarm:false,history:[],race:0,aim:false})
+  g.points=[npc,{x:5,z:z+26},{x:-4,z:z+54},{x:0,z:z+68}]
+  for(let [x,k] of [[-1,18],[4,30],[-5,35],[1,46],[-1,59],[5,62]])enemy(x,z+k)
+  if(n>1)enemy(-5,z+24)
+  if(n===4)g.boss=enemy(-2,z+52,true)
+  else g.boss=null
+  if(g.help){g.allies=g.allies.filter(i=>i!==n);g.help=false;g.assist()}
+  g.say(districts[n]+'    /    0'+(n+1),3)
+ }
+ g.load(0)
+ g.goal=()=>g.points[g.phase]
+ g.task=()=>[missions[g.stage][0]+' · Beszélj az összekötővel',missions[g.stage][4],missions[g.stage][5],g.stage===4?'Dönts az emlékek sorsáról':'Juss el a kapuhoz'][g.phase]
+ g.assist=()=>{
+  if(g.help)return
+  g.help=true;g.allies.push(g.stage)
+  if(g.stage===4)g.boss.hp=Math.min(g.boss.hp,420)
+  if(g.stage===3)for(let o of g.actors)if(!o.npc)o.stun=32
+  g.say('Szövetséges · '+missions[g.stage][0])
+ }
+ g.leave=()=>{g.mode='play';if(!g.phase)g.phase=1;g.say(g.help?'Támogatás aktív':'Kapcsolat bontva')}
+ g.upgrade=i=>{
+  if(g.mode!=='upgrade'||![0,1,2].includes(i))return
+  g.upgrades[i]++;g.load(g.stage+1)
+ }
+ g.toggle=(i,bits)=>{
+  const x=i%3,y=Math.floor(i/3)
+  for(let j=0;j<9;j++)if(Math.abs(j%3-x)+Math.abs(Math.floor(j/3)-y)<=1)bits^=1<<j
+  return bits
+ }
+ g.switchCell=i=>{
+  if(g.mode!=='circuit')return
+  g.bits=g.toggle(i,g.bits);g.noise('tick')
+  if(g.bits===511)complete()
+ }
+ g.hint=()=>{
+  for(let n=1;n<512;n++){
+   let b=g.bits
+   for(let j=0;j<9;j++)if(n>>j&1)b=g.toggle(j,b)
+   if(b===511)return Math.log2(n&-n)
+  }
+ }
+ g.puzzle=()=>{
+  if([1,3,4].includes(g.stage)||g.stage===2&&g.phase===2){
+   g.mode='circuit';g.bits=511;g.hintIndex=-1
+   const order=[0,1,2,3,4,5,6,7,8]
+   for(let i=0;i<g.stage+2;i++)g.bits=g.toggle(order.splice(rnd()*order.length|0,1)[0],g.bits)
+   return
+  }
+  g.mode='hack';g.seq=Array.from({length:5+g.stage},()=>Math.floor(rnd()*4));g.index=0;g.timer=12;g.noise('link')
+ }
+ function complete(){
+  g.phase++;g.hold=0;g.mode='play';g.noise('link');g.say('Hozzáférés megadva')
+  if(g.phase===3&&g.stage===2){g.race=15;g.say('Robbanás 15 mp múlva! Irány a kapu!',4)}
+ }
+ g.key=i=>{
+  if(g.mode!=='hack')return
+  if(i===g.seq[g.index]){
+   g.index++;g.noise('tick')
+   if(g.index===g.seq.length)complete()
+  }else{g.timer=Math.max(0,g.timer-2);g.index=0;g.noise('hurt')}
+ }
+ g.interact=()=>{
+  if(g.mode!=='play')return
+  if(dist(p,g.npc)<3){g.mode='talk';return}
+  if(dist(p,g.goal())>2.65)return
+  if(g.phase===3){
+   if(g.stage===4)g.mode='choice'
+   else {g.race=0;g.mode='upgrade'}
+  }else if(g.phase===1 || g.phase===2&&[0,2].includes(g.stage)){
+   if(g.phase===2&&g.stage===0&&g.help)complete()
+   else g.puzzle()
+  }
+ }
+ g.action=k=>{
+  if(g.mode!=='play')return
+  if(k==='KeyE')g.interact()
+  if(k==='KeyF'){
+   let victim=g.actors.find(o=>!o.npc&&!o.boss&&o.hp>0&&dist(o,p)<2.6&&clear(p,o)&&(!o.alert||o.stun>0))
+   if(victim){victim.hp=0;kill(victim);g.say('Csendes kiiktatás')}
+  }
+  if(k==='KeyR'&&g.ammo<28&&!g.reload){g.reload=1.45;g.noise('reload')}
+  if(k==='KeyH'&&g.med&&p.hp<100){p.hp=Math.min(100,p.hp+55);g.med--;g.noise('link')}
+  if(k==='KeyQ'&&!g.emp){
+   g.emp=Math.max(4,(g.stage===2&&g.help?7:16)-g.upgrades[2]*2);g.noise('emp')
+   g.origin={x:p.x,z:p.z,time:g.t}
+   for(let o of g.actors)if(!o.npc&&dist(o,p)<15)o.stun=o.boss?2.2:5
+   g.say('EMP · 15 m',1)
+  }
+ }
+ g.target=()=>{
+  const cam=g.camera()
+  let best=null,err=1e5
+  for(let o of g.actors){
+   if(o.hp<=0||o.npc)continue
+   let dx=o.x-cam.x,dz=o.z-cam.z,d=dx*sin(cam.a)+dz*cos(cam.a)
+   if(d<.4||d>54)continue
+   let side=Math.abs(dx*cos(cam.a)-dz*sin(cam.a)),y=cam.y+(.085*.5625/cam.f-cam.pitch)*-d
+   let tol=.52+d*(g.aim?.014:.023)
+   if(side<tol&&y>-.5-d*.045&&y<2.2+d*.045&&side+d*.015<err&&clear(p,o,p.low?.95:1.42)){
+    best=o;err=side+d*.015
+   }
+  }
+  return best
+ }
+ function sparks(o,color){
+  for(let i=0;i<10;i++)g.sparks.push({x:o.x,z:o.z,y:1.35,dx:rnd()*5-2.5,dz:rnd()*5-2.5,dy:rnd()*5-1,life:.36,c:color})
+ }
+ function kill(o){
+  g.kills++;g.noise('kill');sparks(o,gold);g.say(o.boss?'Őr leállítva':'Őr semlegesítve',.9)
+ }
+ function shot(){
+  if(g.reload||g.rate)return
+  if(!g.ammo){g.action('KeyR');return}
+  g.ammo--;g.rate=.124;g.noise('gun');p.flash=.076;g.shake=.034
+  let o=g.target()
+  for(let e of g.actors)if(!e.npc&&dist(e,p)<32)e.alert=true
+  if(o){
+   if(o.boss&&g.phase<2){g.say('Pajzs aktív · generátor!',1)}
+   else{
+    o.hp-=(g.aim?32:23)+g.upgrades[0]*5;g.hit=.14;sparks(o,ice)
+    if(o.hp<=0)kill(o)
+   }
+  }
+  g.shots.push({x:p.x+.35*cos(p.a)+sin(p.a),z:p.z-.35*sin(p.a)+cos(p.a),y:p.low?1:1.42,to:o||{x:p.x+40*sin(p.a),z:p.z+40*cos(p.a)},life:.075,col:ice})
+  if(!g.ammo)g.action('KeyR')
+ }
+ g.update=(dt,k={})=>{
+  if(g.mode==='hack'){
+   g.timer-=dt
+   if(g.timer<=0){g.mode='play';g.say('Hibás kulcs · próbáld újra');g.noise('hurt')}
+   return
+  }
+  if(g.mode!=='play')return
+  g.elapsed+=dt;g.t+=dt;g.msgTime-=dt;g.rate=Math.max(0,g.rate-dt);g.emp=Math.max(0,g.emp-dt)
+  g.shake=Math.max(0,g.shake-dt*.3);g.hit-=dt;g.red-=dt;p.flash-=dt;g.lastHit+=dt
+  if(g.reload>0){g.reload=Math.max(0,g.reload-dt);if(!g.reload)g.ammo=28}
+  if(g.lastHit>6&&p.hp<70)p.hp=Math.min(70,p.hp+dt*6)
+  g.aim=!!k.aim;p.low=!!(k.KeyC||k.ControlLeft)
+  p.a+=((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.95
+  let u=(k.KeyD?1:0)-(k.KeyA?1:0),v=(k.KeyW?1:0)-(k.KeyS?1:0)
+  let m=dt*(p.low?2:g.aim?2.7:k.ShiftLeft?7:4.4)/Math.max(1,Math.hypot(u,v))
+  p.walk=!!(u||v)
+  g.move(p,(u*cos(p.a)+v*sin(p.a))*m,(v*cos(p.a)-u*sin(p.a))*m)
+  if((k.fire||k.Space)&&g.phase)shot()
+  for(let o of g.actors){
+   if(o.hp<=0||o.npc)continue
+   o.cool-=dt;o.flash-=dt;o.stun-=dt;o.walk=false
+   if(o.stun>0||!g.phase)continue
+   const d=dist(o,p),visible=d<32&&clear(o,p,p.low?.94:1.39)
+   if(visible&&d<(p.low?(p.z>o.z?1:6):19))o.alert=true
+   if(!o.alert){
+    let delta=o.home+sin(g.t*.9+o.offset)*2-o.x
+    g.move(o,clamp(delta,-1,1)*dt,0);o.walk=true;continue
+   }
+   o.a=Math.atan2(p.x-o.x,p.z-o.z)
+   if(!visible||d>12){
+    const x=o.x,z=o.z,step=dt*(o.boss?1.2:1.9)
+    g.move(o,sin(o.a)*step,cos(o.a)*step)
+    if(Math.hypot(o.x-x,o.z-z)<step*.26)g.move(o,cos(o.a)*step,sin(o.a)*step)
+    o.walk=true
+   }
+   if(visible&&o.cool<=0){
+    o.cool=(o.boss?1.06:2.1)+rnd()*.85;o.flash=.13
+    const hit=rnd()<(p.walk?.46:.76)
+    g.shots.push({x:o.x,z:o.z,y:1.4,to:hit?{x:p.x,z:p.z}:{x:p.x+2,z:p.z},life:.14,col:red})
+    g.noise('enemy')
+    if(hit){p.hp-=o.boss?18:11;g.red=.32;g.shake=.04;g.lastHit=0;g.noise('hurt')}
+   }
+  }
+  if(g.stage===4&&g.phase===2&&g.boss.hp>0&&g.boss.stun<=0&&dist(p,g.boss)<24){
+   g.blastDelay-=dt
+   if(!g.blast&&g.blastDelay<=0){
+    g.blast={x:p.x,z:p.z,left:2};g.say('CSAPÁS · ki a vörös körből!',2);g.noise('enemy')
+   }
+   if(g.blast&&(g.blast.left-=dt)<=0){
+    if(dist(p,g.blast)<3.6){p.hp-=34;g.red=.6;g.lastHit=0}
+    sparks(g.blast,red);g.blast=null;g.blastDelay=3.5;g.noise('emp')
+   }
+  }else if(g.blast){g.blast=null;g.blastDelay=3}
+  for(const s of g.sparks){s.x+=s.dx*dt;s.y+=s.dy*dt;s.z+=s.dz*dt;s.dy-=10*dt;s.life-=dt}
+  g.sparks=g.sparks.filter(s=>s.life>0);g.shots=g.shots.filter(s=>(s.life-=dt)>0)
+  if(g.phase===2&&[1,3].includes(g.stage)){
+   const near=dist(p,g.goal())<7
+   if(near){
+    g.hold+=dt
+    if(g.hold>g.wave*10&&g.wave<4){
+     g.wave++
+     for(let s of [-1,1]){
+      const e=enemy(s*3,72*g.stage+(s===1?66:34))
+      e.alert=true;if(g.stage===1&&g.help)e.stun=6
+     }
+     g.say('Erősítés · '+g.wave+'/4')
+    }
+    if(g.hold>=40)complete()
+   }
+  }
+  if(g.phase===2&&g.stage===4&&g.boss.hp<=0)complete()
+  if(g.race>0){g.race-=dt;if(g.race<=0)p.hp=0}
+  if(p.hp<=0){g.mode='dead';g.deaths++;g.noise('hurt')}
+ }
+ return g
+}
+
+function draw(r,g){
+ const p=g.p,t=g.t,cam=g.camera(), {W,H}=r
+ r.start(cam,t,[0x914273,0x276d86,0xb45649,0x484494,0x9a476e][g.stage])
+ for(let group of g.map.groups){
+  const d=(group.x-cam.x)*sin(cam.a)+(group.z-cam.z)*cos(cam.a)
+  if(d< -18||d>116)continue
+  for(let b of group.boxes)r.box(...b)
+  for(let l of group.lights)r.lamp(...l)
+  for(let l of group.lines)r.line3(...l)
+ }
+ const base=g.stage*72
+ for(let j=1;j<=3;j++){
+  const o=g.points[j],c=j===g.phase?gold:j<g.phase?ice:0x675377
+  if(j<3){
+   r.box(o.x,.84,o.z,.82,1.68,.64,0x151930)
+   for(let s of [-1,1]){
+    r.box(o.x,1.25,o.z+s*.34,.66,.54,.06,c,0,true)
+    for(let n=0;n<3;n++)r.box(o.x-.05,1.1+n*.14,o.z+s*.38,.44,.05,.024,0x13263e)
+   }
+   r.box(o.x,.23,o.z,.89,.09,.72,c,0,true)
+   r.lamp(o.x,1.8,o.z,1.35,c)
+  }else if(g.phase!==3){
+   for(let k=0;k<6;k++)r.box(0,.35+k*.6,base+69,14,.034,.05,red,0,true)
+  }
+  if(j===g.phase){
+   for(let n=0;n<4;n++)r.box(o.x,2.4+n*.13+sin(t*3)*.1,o.z,.1+n*.1,.075,.1+n*.1,c,t,true)
+   if(j===2&&[1,3].includes(g.stage))for(let n=0;n<48;n++)r.box(o.x+7*sin(n*TAU/48),.06,o.z+7*cos(n*TAU/48),.52,.07,.07,ice,n*TAU/48,true)
+  }
+ }
+ for(const o of g.actors)if(o.hp>0){
+  human(r,o,t)
+  if(o.npc)r.box(o.x,2.36+sin(t*3)*.13,o.z,.24,.24,.24,gold,t,true)
+  if(o.boss){
+   for(let s of [-1,1]){
+    r.box(o.x+s*.59,1.48,o.z,.49,.82,.6,0x782045)
+    r.box(o.x+s*.59,1.6,o.z,.51,.14,.64,red,0,true)
+   }
+   for(let k=0;k<16;k++)r.box(o.x+.87*sin(k*TAU/16),1.8+.87*cos(k*TAU/16),o.z+.3,.16,.17,.1,g.phase<2?ice:red,0,true)
+  }
+  if(o.stun>0)r.box(o.x,2.2,o.z,.84,.06,.12,ice,t*4,true)
+ }
+ if(g.blast)for(let k=0;k<48;k++){
+  const a=k*TAU/48
+  r.box(g.blast.x+3.6*sin(a),.12,g.blast.z+3.6*cos(a),.48,.2,.12,red,a,true)
+ }
+ for(let s of g.shots)r.line3(s.x,s.y,s.z,s.to.x,1.28,s.to.z,s.col)
+ for(let s of g.sparks)r.box(s.x,s.y,s.z,.065,.09,.06,s.c,0,true)
+ if(g.origin&&t>=g.origin.time&&t-g.origin.time<.6){
+  const rad=(t-g.origin.time)*25
+  for(let k=0;k<56;k++)r.box(g.origin.x+rad*sin(k*TAU/56),.3,g.origin.z+rad*cos(k*TAU/56),rad*.11,.08,.08,ice,k*TAU/56,true)
+ }
+ if(dist(cam,p)>1.45)human(r,p,t,true)
+ const data=r.finish()
+ // Rain and lens vignette, applied to the same buffer as the geometry.
+ const rnd=rng(981)
+ for(let j=0;j<W*.65;j++){
+  const x=rnd()*W|0,y=(rnd()*H+t*(160+rnd()*390))%H|0,n=2+rnd()*11
+  for(let k=0;k<n&&y+k<H;k++){
+   let i=((y+k)*W+x-(k>>2))*4
+   data[i]+=14;data[i+1]+=21;data[i+2]+=29
+  }
+ }
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const v=((x/W-.5)**2+(y/H-.5)**2),i=(y*W+x)*4,f=1-v*v*1.95
+  data[i]=data[i]*f+Math.max(0,g.red)*v*960;data[i+1]*=f;data[i+2]*=f
+ }
+ return data
+}
+if(typeof module!=="undefined")module.exports={createGame,renderer,draw,missions,dist}
