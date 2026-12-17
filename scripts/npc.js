@@ -470,6 +470,13 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     const nearbyNpcs = this._observation ? this._observation.data.nearbyNpcs : [];
+    const now = this.tree.time;
+    const reachableChargers = this.tree.getNodesInGroup('charger')
+      .filter((station) => !station.occupied && now >= (this._chargerBlockedUntil?.[station.chargerId] || 0))
+      .filter((station) => {
+        const loc = getLocation(station.chargerId);
+        return loc && this._planRoute(this.position, loc.navNode).found;
+      }).map((station) => station.chargerId);
     const dec = decideActivity(this.profile, this.needs, this.position, {
       currentLocation: this._here,
       onShift: this._onShift(),
@@ -481,6 +488,7 @@ export class PlasmaNPC extends CharacterBody3D {
       // Iteration 6: exploration and charging consider only places this
       // citizen knows (initial knowledge, observed, told or visited)
       knownPlaces: this.memory.knownPlaceIds(),
+      reachableChargers,
     });
 
     // social need won the scoring too: same deterministic initiation check
@@ -562,6 +570,10 @@ export class PlasmaNPC extends CharacterBody3D {
     if (commitment) this._commitment = commitment;
     const status = this.navigator.setTarget(this.position, navNode);
     if (status === 'noroute') {
+      if (commitment?.kind === 'charge' && locationId) {
+        this._chargerBlockedUntil ||= {};
+        this._chargerBlockedUntil[locationId] = this.tree.time + 30;
+      }
       this._record('movement', 'failure', `no route to ${locationId}`, 'failed');
       this._failFlash = 0.6;
       this.mode = 'idle';
@@ -615,6 +627,10 @@ export class PlasmaNPC extends CharacterBody3D {
         this._record('movement', 'failure', `could not reach ${other ? other.profile.name : 'the partner'} (${status})`, 'failed');
         this.endSocialConversation('could not reach the partner');
         return;
+      }
+      if (act?.type === 'use_charging_station' && act.target) {
+        this._chargerBlockedUntil ||= {};
+        this._chargerBlockedUntil[act.target] = this.tree.time + 30;
       }
       this._record('movement', 'failure', `could not reach ${act ? act.target : 'destination'} (${status})`, 'failed');
       this.memory.addAction(act ? act.type : 'move_to', act ? act.target : null, 'failed', status);
@@ -1471,7 +1487,10 @@ export class PlasmaNPC extends CharacterBody3D {
       selfName: this.profile.name,
       playerExists: !!player,
       npcs,
-      chargers,
+      chargers: chargers.map((charger) => ({
+        ...charger,
+        reachable: !!getLocation(charger.id) && this._planRoute(this.position, getLocation(charger.id).navNode).found,
+      })),
       mode: this.mode,
       following: !!(this._commitment && this._commitment.kind === 'follow'),
       currentLocation: this._here,
