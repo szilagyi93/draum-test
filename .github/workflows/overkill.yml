@@ -37,3 +37,17 @@ jobs:
             if ($minor -eq 7 -and $LASTEXITCODE -ne 2) { throw 'Expected version rejection' }
             if ($minor -eq 6 -and $LASTEXITCODE -ne 0) { throw 'Expected discovery' }
           }
+
+          $manifest = "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests"
+          New-Item -ItemType Directory -Force -Path $manifest
+          '{"InstallationList":[]}' | Set-Content "$list\LauncherInstalled.dat"
+          @{DisplayName='Unreal Engine 5.6.1';InstallLocation=$root} | ConvertTo-Json | Set-Content "$manifest\editor.item" -Encoding UTF8
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Overkill\Launch.ps1 -Offline -Check
+          if ($LASTEXITCODE) { throw 'Expected .item discovery' }
+          Copy-Item "$env:SystemRoot\System32\PING.EXE" "$root\Engine\Binaries\Win64\UnrealEditor.exe" -Force
+          '{}' | Set-Content "$manifest\editor.item"
+          $mock = Start-Process -FilePath "$root\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList '-n 12 127.0.0.1' -WindowStyle Hidden -PassThru
+          try {
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Overkill\Launch.ps1 -Offline -Check
+            if ($LASTEXITCODE) { throw 'Expected running editor discovery' }
+          } finally { if (!$mock.HasExited) { $mock.Kill() } }
