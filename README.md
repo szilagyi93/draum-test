@@ -27,12 +27,15 @@ Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térké
 | F | Csendes kiiktatás közelről, ha az őr nem figyel vagy bénult |
 | Q, H, R | EMP, gyógyítás, újratöltés |
 | E | Beszélgetés, terminál, kijárat |
+| T | Rádió az első beszélgetés után |
 | P, M | Szünet és súgó, hang |
 
 Az Üvegkertben és az Archívumban maradj a türkiz zónában, amíg az átvitel befejeződik. A Rozsdatelepen a második töltet után rögtön indulj a kapuhoz. Az Őr pajzsát a generátor kiiktatásával törheted át. A vörös körből azonnal fuss ki.
 
 ## AI és ellenőrzés
 
-Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A szerver a szerepet, a küldetés fázisát, a szövetségesek nevét, a legutóbbi nyolc üzenetet és az új szöveget küldi a helyi modellnek. A segítséget csak a modell kifejezett logikai igenje aktiválja. A játék határozza meg a hatást. Az őrök mozgása és harca helyi játékszabályokon alapul. Nincs mikrofonos mód.
+Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A szerver a szerepet, a küldetés fázisát, a szövetségesek nevét, a legutóbbi nyolc üzenetet és az új szöveget küldi a helyi modellnek. A modell megkapja a közeli őrök számát, a játékos állapotát és a korábbi körzetekből továbbadott hírnevet is. A bizalom, a riadó és a beszélgetés az adott játékban újrapróbálkozáskor is megmarad. Új játék vagy lapfrissítés törli őket.
+
+Kérj kíséretet vagy írj saját kérést. Ha a társ elfogadja, követ és hat másodpercenként lebéníthat egy riasztott őrt. T-vel rádión szólhatsz neki, hogy várjon. Körzetenként egyszer 16 másodperces elterelést is kérhetsz. A lövés megszakítja. Fenyegetésre az NPC riaszthatja a közeli őröket. Bocsánatkéréssel újra elnyerheted a bizalmát, de a riasztott őrök tovább keresnek. A Qwen dönt az akcióról, a játék ellenőrzi és hajtja végre. A szabad szöveges válasz önmagában nem vált ki akciót. Az őrök mozgása és harca helyi játékszabályokon alapul. Nincs mikrofonos mód.
 
 A `last-signal` mappában a `node test.cjs` tesztjátékos bemenetekkel végigmegy mind az öt körzeten támogatással és anélkül. Ellenőrzi a halált, az újrakezdést, a rejtvény időtúllépését, a renderelést és a modellválasz kezelését. A teszt nem kér élő modellválaszt. A képen a játék szoftveres 3D-renderelője által rajzolt képkocka látható, a böngészős kezelőfelület nélkül, csökkentett színmélységgel.

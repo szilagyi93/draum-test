@@ -3,7 +3,7 @@ const canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false})
 let W=canvas.width,H=canvas.height,r=renderer(W,H),buffer=ctx.createImageData(W,H)
 let g=createGame(),keys={},shown='',model='',pending=null,last=0,muted=false,audio,nextBeat=0,note=0,drag=null
 g.mode='title'
-const help='WASD · mozgás &nbsp; Shift · futás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb · célzás<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>R · tár &nbsp; H · gyógyítás &nbsp; P · szünet &nbsp; M · hang'
+const help='WASD · mozgás &nbsp; Shift · futás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb · célzás<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>R · tár &nbsp; H · gyógyítás &nbsp; T · rádió &nbsp; P · szünet &nbsp; M · hang'
 function sound(f,end,duration,amp,type='triangle'){
  if(!audio||muted)return
  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime
@@ -38,7 +38,7 @@ function pause(){
 function previewAI(){
  fetch('/health',{signal:AbortSignal.timeout(6000)}).then(v=>v.json()).then(v=>{
   model=v.model||''
-  if($('ai'))$('ai').textContent=model?'KAPCSOLÓDVA  /  '+model:'QWEN 4 OFFLINE · a küldetés játszható'
+  if($('ai')&&!pending)$('ai').textContent=model?'KAPCSOLÓDVA  /  '+model:'QWEN 4 OFFLINE · a küldetés játszható'
  }).catch(()=>{model='';if($('ai'))$('ai').textContent='QWEN 4 OFFLINE · a küldetés játszható'})
 }
 function addLine(text,cls=''){
@@ -52,14 +52,20 @@ async function chat(text){
  addLine('Te   /   '+text,'you');$('input').value='';$('ai').textContent='QWEN 4   /   válaszra vár…'
  const timer=setTimeout(()=>ctrl.abort(),45000)
  try{
-  const result=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({stage:n,history:g.history.slice(-8),text,allies:g.allies,phase:g.phase})})
+  const result=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({stage:n,history:g.history.slice(-8),text,allies:g.allies,phase:g.phase,social:g.social()})})
   const v=await result.json()
   if(pending!==ctrl)return
   if(!result.ok||!v.speech)throw Error(v.error||'HTTP '+result.status)
-  model=v.model;g.history.push({role:'user',content:text},{role:'assistant',content:v.speech,help:v.help===true})
+  model=v.model;g.history.push({role:'user',content:text},{role:'assistant',content:v.speech,help:v.help===true,action:v.action,attitude:v.attitude})
   addLine(m[0]+'   /   '+v.speech)
-  if(v.help===true&&!g.help){g.assist();addLine('✓ '+benefits[n],'you');noise('link')}
-  $('ai').textContent=model+' · '+(g.help?'SZÖVETSÉGES':'TÁRGYALÁS')
+  if(v.plain)addLine('Csak szöveges válasz érkezett. A társ nem kapott új feladatot.','you')
+  const before=g.help
+  const notes=g.decide(v)
+  if(!before&&g.help){addLine('✓ '+benefits[n],'you');noise('link')}
+  if(notes.length)addLine(notes.join(' · '),'you')
+  relation()
+  $('escort').textContent=g.person.order==='follow'?'VÁRJ ITT':'KÍSÉRJ EL'
+  $('ai').textContent=model+' · '+(g.alarm?'RIADÓ':g.help?'SZÖVETSÉGES':'TÁRGYALÁS')
  }catch(e){
   if(pending===ctrl){
    const code=ctrl.signal.aborted?'TIMEOUT':e.message
@@ -81,6 +87,10 @@ function circuit(){
   b.onclick=()=>{g.hintIndex=-1;g.switchCell(i);if(g.mode==='play')resume();else circuit()}
   board.append(b)
  }
+}
+function relation(){
+ const a=g.person
+ $('relation').textContent='Bizalom '+(a.trust>0?'+':'')+a.trust+'  /  '+(a.alarm?'RIADÓ':a.order==='follow'?'KÍSÉR':'HELYBEN')+(a.diverted?'  /  Jel felhasználva':'')
 }
 function show(){
  if(shown===g.mode)return
@@ -105,7 +115,11 @@ function show(){
  if(g.mode==='dead')html('JELVESZTÉS  /  '+districts[g.stage],'A kapcsolat megszakadt.','A körzet elejéről folytathatod. A megszerzett szövetségeseid veled maradnak.','ÚJRAPRÓBÁLOM',()=>{g.load(g.stage);resume()})
  if(g.mode==='talk'){
   const m=missions[g.stage]
-  card.innerHTML='<small>'+districts[g.stage]+'  /  '+m[1]+'</small><h2>'+m[0]+'</h2><div id="log"></div><form><input id="input" placeholder="Beszélj vele magyarul…" maxlength="480" autocomplete="off"><button>KÜLDÉS</button></form><div id="ai">QWEN 4</div><button id="ask">SEGÍTSÉGET KÉREK</button><button id="leave">TOVÁBB  ▶</button>'
+  card.innerHTML='<small>'+districts[g.stage]+'  /  '+m[1]+'</small><h2>'+m[0]+'</h2><small id="relation"></small><div id="log"></div><form><input id="input" placeholder="Beszélj vele magyarul…" maxlength="480" autocomplete="off"><button>KÜLDÉS</button></form><div id="ai">QWEN 4</div><button id="ask">SEGÍTSÉGET KÉREK</button><button id="escort"></button><button id="divert">ELTERELÉS</button><button id="leave">TOVÁBB  ▶</button>'
+  relation()
+  $('escort').textContent=g.person.order==='follow'?'VÁRJ ITT':'KÍSÉRJ EL'
+  $('escort').onclick=()=>chat(g.person.order==='follow'?'Maradj itt és várj rám.':'Kísérj el és fedezz, együtt biztonságosabb.')
+  $('divert').onclick=()=>chat('Elterelnéd az őrök figyelmét egy hamis rádiójellel?')
   addLine(m[2]);for(let v of g.history)addLine(v.content,v.role==='user'?'you':'')
   if(g.help)addLine(benefits[g.stage],'you')
   document.querySelector('form').onsubmit=e=>{e.preventDefault();chat($('input').value)}
@@ -139,15 +153,15 @@ function hackKey(i){g.key(i);if(g.mode==='play')resume()}
 function hud(){
  const p=g.p,o=g.goal(),d=dist(p,o),a=Math.atan2(o.x-p.x,o.z-p.z)-p.a
  const active=g.phase===2&&[1,3].includes(g.stage)
- $('task').innerHTML='<em>0'+(g.stage+1)+' / 05 &nbsp; '+districts[g.stage]+'</em><br><strong>'+g.task()+'</strong>'+(active?'<br>7 m sugarú zóna · '+Math.floor(g.hold)+' / 40 mp':'')
+ $('task').innerHTML='<em>0'+(g.stage+1)+' / 05 &nbsp; '+districts[g.stage]+'</em><br><strong>'+g.task()+'</strong>'+(g.diversion>0?'<br>Elterelés · '+Math.ceil(g.diversion)+' mp · Ne lőj!':g.person.order==='follow'?'<br>'+missions[g.stage][0]+' · kísér · '+Math.round(dist(g.npc,p))+' m':g.alarm?'<br>RIADÓ':'')+(active?'<br>7 m sugarú zóna · '+Math.floor(g.hold)+' / 40 mp':'')
  $('hp').textContent='PÁNCÉL  '+Math.max(0,Math.ceil(p.hp))+'   /   H  +'+g.med
  $('fill').style.width=Math.max(0,p.hp)+'%'
- $('kits').textContent='Q  EMP  '+(g.emp?Math.ceil(g.emp)+' mp':'KÉSZ')+'   ·   P  SÚGÓ'
+ $('kits').textContent='Q  EMP  '+(g.emp?Math.ceil(g.emp)+' mp':'KÉSZ')+'  ·  P SÚGÓ'+(g.phase?'  ·  T RÁDIÓ':'')
  $('gun').innerHTML='<em>VX–7  /  '+(g.aim?'CÉLZÁS':p.low?'LOPAKODÁS':'PLAZMA')+'</em><br><strong>'+(g.reload?'TÖLTÉS':g.ammo+' / 28')+'</strong>  R'
  $('info').textContent=g.race>0?'ROBBANÁS · '+g.race.toFixed(1)+' mp':g.msgTime>0?g.msg:g.boss&&g.phase===2?'ŐR  /  '+g.boss.hp+' HP':''
  $('ret').style.color=g.hit>0?'#ff3e50':g.target()?'#ffbf5b':'white'
  $('ret').textContent=g.hit>0?'×':'+'
- const near=dist(g.npc,p)<3
+ const near=dist(g.npc,p)<3&&(!g.phase||d>2.65)
  $('hint').textContent=near?'[E]  '+missions[g.stage][0]+'  /  Beszélgetés':active?(d>7?'Lépj be a türkiz körbe!':'Tartsd a zónát!'):g.phase===2&&g.stage===4?'':d<2.65?'[E]  '+g.task():!g.phase?'WASD · Mozgás    Egér · Nézet    P · Irányítás':''
  const [x,y,z]=r.project(o.x,2.7,o.z),mark=$('marker')
  mark.style.left=(z<=0?(sin(a)>0?94:6):clamp(x/W*100,6,94))+'%'

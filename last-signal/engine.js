@@ -328,7 +328,7 @@ const missions=[
 ]
 function createGame(seed=7){
  const rnd=rng(seed),map=city(),p={x:0,z:0,a:0,hp:100,flash:0,walk:false,low:false}
- const g={p,map,t:0,stage:0,actors:[],shots:[],sparks:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
+ const g={p,map,t:0,stage:0,actors:[],shots:[],sparks:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],people:missions.map(()=>({trust:0,log:[],events:[],order:"stay",alarm:false,diverted:false})),history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
  const walls=map.walls
  function clear(a,b,y=1.38){
   let dx=b.x-a.x,dz=b.z-a.z
@@ -367,15 +367,17 @@ function createGame(seed=7){
  }
  g.load=n=>{
   g.stage=n
+  g.person=g.people[n]
   const z=72*n
   Object.assign(p,{x:0,z:z+1,a:0,hp:100,low:false,flash:0})
   const npc={x:-1.6,z:z+6,a:2.86,hp:100,npc:true,flash:0}
-  Object.assign(g,{npc,phase:0,actors:[npc],shots:[],sparks:[],mode:'play',ammo:28,reload:0,rate:0,emp:0,med:2+g.upgrades[1],origin:null,blast:null,blastDelay:2,help:g.allies.includes(n),hack:0,red:0,hit:0,lastHit:0,shake:0,pitch:0,hold:0,wave:0,alarm:false,history:[],race:0,aim:false})
+  Object.assign(g,{npc,phase:0,actors:[npc],shots:[],sparks:[],mode:'play',ammo:28,reload:0,rate:0,emp:0,med:2+g.upgrades[1],origin:null,blast:null,blastDelay:2,help:g.allies.includes(n),hack:0,red:0,hit:0,lastHit:0,shake:0,pitch:0,hold:0,wave:0,alarm:g.person.alarm,history:g.person.log,path:[],nextPath:0,zap:0,diversion:0,race:0,aim:false})
   g.points=[npc,{x:5,z:z+26},{x:-4,z:z+54},{x:0,z:z+68}]
   for(let [x,k] of [[-1,18],[4,30],[-5,35],[1,46],[-1,59],[5,62]])enemy(x,z+k)
   if(n>1)enemy(-5,z+24)
   if(n===4)g.boss=enemy(-2,z+52,true)
   else g.boss=null
+  if(g.alarm)for(const e of g.actors)if(!e.npc&&dist(e,npc)<28)e.alert=true
   if(g.help){g.allies=g.allies.filter(i=>i!==n);g.help=false;g.assist()}
   g.say(districts[n]+'    /    0'+(n+1),3)
  }
@@ -389,7 +391,91 @@ function createGame(seed=7){
   if(g.stage===3)for(let o of g.actors)if(!o.npc)o.stun=32
   g.say('Szövetséges · '+missions[g.stage][0])
  }
- g.leave=()=>{g.mode='play';if(!g.phase)g.phase=1;g.say(g.help?'Támogatás aktív':'Kapcsolat bontva')}
+ g.social=()=>{
+  const a=g.person
+  return {trust:a.trust,order:a.order,alarm:a.alarm,diverted:a.diverted,
+   memories:a.events.slice(-6),reports:g.people.slice(0,g.stage).map((v,i)=>({name:missions[i][0],trust:v.trust,alarm:v.alarm,order:v.order})),
+   hp:Math.ceil(p.hp),guards:g.actors.filter(e=>!e.npc&&e.hp>0&&dist(e,p)<18).length}
+ }
+ g.decide=v=>{
+  const a=g.person, notes=[]
+  const act=v.action||'talk'
+  const shift=v.attitude==='warm'?1:v.attitude==='cold'?-1:0
+  a.trust=clamp(a.trust+(act==='alarm'?-2:shift),-3,3)
+  if(act==='alarm'){
+   a.order='stay';a.alarm=g.alarm=true;g.diversion=0
+   for(const e of g.actors)if(!e.npc&&e.hp>0&&dist(e,p)<32){e.alert=true;e.cool=Math.max(e.cool,1.8)}
+   notes.push('Riadó · az őrök keresnek')
+  }else if(act==='reconcile'){
+   a.trust=Math.max(0,a.trust);a.alarm=g.alarm=false
+   notes.push('Békülés · az őrök még figyelnek')
+  }else if(act==='stay'){
+   a.order='stay';notes.push('Itt vár rád')
+  }else if(act==='follow'||act==='divert'||act==='assist'||v.help===true){
+   if(a.alarm||a.trust<0)notes.push('Előbb rendezzétek a konfliktust')
+   else{
+    if(!g.help&&(act==='assist'||v.help===true)){g.assist();notes.push('Szövetség megkötve')}
+    if(act==='follow'){a.order='follow';g.nextPath=0;notes.push('Kíséret · 6 mp-enként bénító lövés')}
+    if(act==='divert'){
+     if(!a.diverted){a.diverted=true;g.diversion=16;notes.push('Hamis rádiójel · 16 mp')}
+     else notes.push('A hamis rádiójelet már felhasználtad')
+    }
+   }
+  }
+  if(shift<0&&a.trust<0&&a.order==='follow'){a.order='stay';notes.push('Megszakította a kíséretet')}
+  if(!notes.length&&shift)notes.push(shift>0?'Nőtt a bizalom':'Csökkent a bizalom')
+  a.events.push(...notes);a.events=a.events.slice(-12)
+  return notes
+ }
+ // Half-metre navigation cells. Replan only when cover blocks the direct path.
+ function route(n){
+  const base=g.stage*72-1
+  const key=(x,z)=>Math.round((z-base)*2)*37+Math.round(x*2)+18
+  const point=i=>({x:(i%37-18)/2,z:base+Math.floor(i/37)/2})
+  const start=key(n.x,n.z),queue=[start],prev=new Map([[start,-1]])
+  for(let i=0;i<queue.length;i++){
+   const k=queue[i],pos=point(k)
+   if(dist(pos,p)<1.9){
+    const path=[]
+    for(let j=k;j!==start;j=prev.get(j))path.push(point(j))
+    return path.reverse()
+   }
+   for(let j of [k+1,k-1,k+37,k-37]){
+    if(j<0||j>=37*140||prev.has(j))continue
+    let at=point(j)
+    if(Math.abs(at.x-pos.x)>1||solid(at.x,at.z,.36))continue
+    prev.set(j,k);queue.push(j)
+   }
+  }
+  return []
+ }
+ function companion(dt){
+  const n=g.npc
+  n.walk=false
+  if(!g.phase||g.person.order!=='follow')return
+  const d=dist(n,p)
+  if(d>2.25){
+   if(g.t>=g.nextPath){
+    g.nextPath=g.t+.65
+    g.path=clear(n,p,0)?[]:route(n)
+   }
+   while(g.path.length&&dist(n,g.path[0])<.14)g.path.shift()
+   const dest=g.path[0]||p
+   n.a=Math.atan2(dest.x-n.x,dest.z-n.z)
+   const step=Math.min(dist(n,dest),dt*(d>5?7.5:4.7))
+   g.move(n,sin(n.a)*step,cos(n.a)*step);n.walk=true
+   if(dist(n,dest)>.35&&!g.path.length&&d>3&&solid(n.x+sin(n.a)*.42,n.z+cos(n.a)*.42))g.path=route(n)
+  }
+  g.zap-=dt
+  if(g.zap>0||g.diversion>0)return
+  const e=g.actors.filter(e=>!e.npc&&e.alert&&e.hp>0&&e.stun<=0&&dist(n,e)<16&&clear(n,e)).sort((a,b)=>dist(n,a)-dist(n,b))[0]
+  if(e){
+   n.a=Math.atan2(e.x-n.x,e.z-n.z);g.zap=6;e.stun=e.boss?1:3.5
+   g.shots.push({x:n.x,z:n.z,y:1.42,to:e,life:.27,col:ice})
+   g.noise('tick');g.say(missions[g.stage][0]+' · őr bénítva',1)
+  }
+ }
+ g.leave=()=>{g.mode='play';if(!g.phase)g.phase=1;g.say(g.alarm?'RIADÓ':g.person.order==='follow'?'Kíséret aktív':g.help?'Támogatás aktív':'Kapcsolat bontva')}
  g.upgrade=i=>{
   if(g.mode!=='upgrade'||![0,1,2].includes(i))return
   g.upgrades[i]++;g.load(g.stage+1)
@@ -433,7 +519,7 @@ function createGame(seed=7){
  }
  g.interact=()=>{
   if(g.mode!=='play')return
-  if(dist(p,g.npc)<3){g.mode='talk';return}
+  if(dist(p,g.npc)<3&&(!g.phase||dist(p,g.goal())>2.65)){g.mode='talk';return}
   if(dist(p,g.goal())>2.65)return
   if(g.phase===3){
    if(g.stage===4)g.mode='choice'
@@ -446,6 +532,7 @@ function createGame(seed=7){
  g.action=k=>{
   if(g.mode!=='play')return
   if(k==='KeyE')g.interact()
+  if(k==='KeyT'&&g.phase)g.mode='talk'
   if(k==='KeyF'){
    let victim=g.actors.find(o=>!o.npc&&!o.boss&&o.hp>0&&dist(o,p)<2.6&&clear(p,o)&&(!o.alert||o.stun>0))
    if(victim){victim.hp=0;kill(victim);g.say('Csendes kiiktatás')}
@@ -513,11 +600,17 @@ function createGame(seed=7){
   let m=dt*(p.low?2:g.aim?2.7:k.ShiftLeft?7:4.4)/Math.max(1,Math.hypot(u,v))
   p.walk=!!(u||v)
   g.move(p,(u*cos(p.a)+v*sin(p.a))*m,(v*cos(p.a)-u*sin(p.a))*m)
-  if((k.fire||k.Space)&&g.phase)shot()
+  g.diversion=Math.max(0,g.diversion-dt)
+  if((k.fire||k.Space)&&g.phase){g.diversion=0;shot()}
+  companion(dt)
   for(let o of g.actors){
    if(o.hp<=0||o.npc)continue
    o.cool-=dt;o.flash-=dt;o.stun-=dt;o.walk=false
    if(o.stun>0||!g.phase)continue
+   if(g.diversion>0&&!o.boss){
+    o.a=Math.atan2(7-o.x,g.stage*72+38-o.z)
+    g.move(o,sin(o.a)*dt*1.6,cos(o.a)*dt*1.6);o.walk=true;continue
+   }
    const d=dist(o,p),visible=d<32&&clear(o,p,p.low?.94:1.39)
    if(visible&&d<(p.low?(p.z>o.z?1:6):19))o.alert=true
    if(!o.alert){
