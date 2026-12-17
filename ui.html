@@ -130,7 +130,7 @@
   .obs-mock { color: #ffd36c; }
   .obs-unavailable { color: #ff8a8a; }
 </style>
-<div id="title">PLASMA CITY<small>NEON DISTRICT 7 · EMBODIED AI PROTOTYPE</small></div>
+<div id="title">PLASMA CITY<small>DISTRICT 07 · BLACKOUT</small></div>
 <div id="hints">
   <b>WASD</b> move · <b>SPACE</b> jump · <b>SHIFT</b> sprint<br>
   <b>MOUSE</b> look (click to capture) · <b>WHEEL</b> distance<br>
@@ -143,6 +143,15 @@
 
 <div id="npc-focus"></div>
 
+<style>
+#op {position:absolute;top:88px;left:22px;width:263px;padding:13px 15px;background:linear-gradient(110deg,#08101cee,#10152bc9);border-left:3px solid #53ffe1;color:#eefaff;font:13px/1.5 system-ui;pointer-events:none;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+#op b{display:block;color:#62ffed;font:700 12px monospace;letter-spacing:2px;margin-bottom:7px}
+#op small{display:block;color:#ffcf74;font:12px/1.6 monospace;margin-top:6px}
+#op i{display:block;color:#acbdd6;font:11px/1.5 monospace;margin-top:5px}
+#op-alert{position:absolute;left:50%;top:23%;transform:translateX(-50%);font:700 17px monospace;color:#fff4ab;text-shadow:0 2px 6px black;pointer-events:none}
+</style>
+<div id="op"><b id="op-title"></b><div id="op-goal"></div><small id="op-stat"></small><i id="op-ai"></i></div>
+<div id="op-alert"></div>
 <div id="dialogue" class="interactive">
   <div id="dlg-panel">
     <div id="dlg-head">
@@ -155,7 +164,7 @@
     <div id="dlg-voicestate"></div>
     <div id="dlg-transcript"></div>
     <div id="dlg-inputrow">
-      <input id="dlg-input" type="text" autocomplete="off" placeholder="Say something… (or press V to talk)" />
+      <input id="dlg-input" type="text" autocomplete="off" placeholder="Írj üzenetet…" />
       <button id="dlg-send" type="button">SEND</button>
       <button id="dlg-cancel" type="button">CANCEL</button>
     </div>

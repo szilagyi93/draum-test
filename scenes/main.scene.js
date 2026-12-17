@@ -1,3 +1,4 @@
+import { Blackout } from '../scripts/blackout.js';
 // Plasma City: a compact cyberpunk neighbourhood. Street along X, buildings on both sides,
 // rooftops reached by external stairs and a ramp. All models are skap assets in assets/.
 import {
@@ -104,6 +105,7 @@ export default node(Node3D, { name: 'Main' }, [
   node(VoiceManager, { name: 'Voice' }),
   node(DialogueUI, { name: 'Dialogue' }),
   node(ObservatoryUI, { name: 'ObservatoryUI' }),
+  node(Blackout, { name: 'Blackout' }),
   node(City, { name: 'City' }),
   node(Quality, { name: 'Quality' }),
   node(Skyline, { name: 'Skyline' }),

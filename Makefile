@@ -12,6 +12,7 @@ export VOICE_PORT PROXY_PORT
 .PHONY: help setup voice-start voice-stop proxy-start proxy-stop health check test test-voice dev fixtures status
 
 help:
+	@echo "  make qwen4        run the tracked Qwen4 bridge in foreground (Node 22)"
 	@echo "PLASMA CITY commands:"
 	@echo "  make setup        install the voice venv + prepare models (once; idempotent)"
 	@echo "  make voice-start  start the local voice service (port $(VOICE_PORT), detached)"
@@ -66,3 +67,6 @@ status:
 	  if [ -f $$f ] && kill -0 $$(cat $$f) 2>/dev/null; then echo "$$f: running (pid $$(cat $$f))"; else echo "$$f: not running"; fi; \
 	done
 	@ss -tln 2>/dev/null | grep -E ':(3090|8731|8791) ' || true
+.PHONY: qwen4
+qwen4:
+	node tools/qwen4.mjs

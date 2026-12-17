@@ -8,6 +8,9 @@ export const game = {
 };
 
 export const input = {
+  linkRelay: ['KeyE','pad:y'],
+  emp: ['KeyR'],
+  erase: ['KeyX','pad:b'],
   left: ['KeyA', 'ArrowLeft', 'pad:lx-'],
   right: ['KeyD', 'ArrowRight', 'pad:lx+'],
   forward: ['KeyW', 'ArrowUp', 'pad:ly-'],

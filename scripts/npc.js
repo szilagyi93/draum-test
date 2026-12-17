@@ -862,6 +862,8 @@ export class PlasmaNPC extends CharacterBody3D {
       clockText: this._clockLine(),
       slim: prof.slim,
     });
+    const operation = this.tree.find('Blackout');
+    if (operation) messages[0].content += '\n' + operation.brief(this.profile.id);
     this.convo.streamRaw = '';
     this.convo.finalSpeech = '';
     this.convo.lastError = null;
@@ -930,6 +932,7 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     this.convo.finalSpeech = proposal.speech;
+    if (this.convo.active) this.tree.find('Blackout')?.intel(this.profile.id, proposal.speech);
     this._lastProposal = { speech: proposal.speech.slice(0, 120), intent: proposal.intent, actions: proposal.actions.map((a) => a.type + (a.target ? ':' + a.target : '')) };
     this.memory.addConversation('npc', proposal.speech);
     this._record('llm', 'plan', `${this.profile.name} proposed: "${proposal.speech.slice(0, 80)}" intent=${proposal.intent} actions=${proposal.actions.length}`);
