@@ -2,7 +2,7 @@ name: Plasma City Windows
 on:
   push:
     branches: [plasma-native]
-    paths: ['native/**', 'native/project.godot']
+    paths: ['native/**', '.github/workflows/plasma.yml']
 permissions:
   contents: read
 jobs:
@@ -21,9 +21,13 @@ jobs:
         working-directory: native
         run: |
           /tmp/godot --headless --import
-          timeout 50 /tmp/godot --headless --quit-after 80 2>&1 | tee /tmp/log
-          grep -q CITY_READY /tmp/log
+          timeout 50 /tmp/godot --headless --quit-after 80 -- --smoke 2>&1 | tee /tmp/log
+          grep -q CITY_COMBAT_OK /tmp/log
           ! grep -E 'SCRIPT ERROR|ERROR:' /tmp/log
+      - name: Inspect view
+        working-directory: native
+        continue-on-error: true
+        run: timeout 50 xvfb-run -a /tmp/godot --rendering-method gl_compatibility --resolution 960x540 -- --photo
       - name: Export Windows x64
         working-directory: native
         run: |

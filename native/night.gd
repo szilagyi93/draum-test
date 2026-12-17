@@ -262,6 +262,8 @@ func _ready():
  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
  say("KÖDPIAC   //   E • beszélgetés     Y • arénaharc     G • lift     P • súgó",6)
  print("CITY_READY")
+ if "--smoke" in OS.get_cmdline_user_args(): check_city()
+ if "--photo" in OS.get_cmdline_user_args(): photo()
 
 func equip():
  for child in gun.get_children(): child.queue_free()
@@ -381,9 +383,12 @@ func ask(line):
 
 func answer(_result,code,_headers,body):
  waiting=false
- var data = JSON.parse_string(body.get_string_from_utf8())
- if code!=200 or not data is Dictionary:
-  say("Qwen offline • E újracsatlakozás")
+ var parsed = JSON.new()
+ if code!=200 or parsed.parse(body.get_string_from_utf8())!=OK or not parsed.data is Dictionary:
+  if speaking!=null: say("Qwen offline • E újracsatlakozás")
+  return
+ var data = parsed.data
+ if not data is Dictionary:
   return
  if data.has("data"):
   for item in data.data:
@@ -650,3 +655,41 @@ func _physics_process(dt):
  hud.text="09   /   "+["KÖDPIAC","NEONÁRKÁD","TETŐKERT"][floor_id]+"     •     "+("QWEN 4" if model else "OFFLINE")+"\n"+("HULLÁM "+str(wave)+"   /   "+str(kills)+" KIÜTÉS" if wave else "SZABAD BARANGOLÁS")
  info.text="HP   "+str(int(hp))+"     /     "+("PAJZS "+str(ceili(shield)) if shield>0 else "X  "+("KÉSZ" if dash<=0 else str(ceili(dash))))+"     //     "+("L • ELŐVÉTEL" if holster else ["01   PULSE","02   SCATTER","03   NOVA"][weapon])
  bar.text="1–3  FEGYVER     L  ELRAK     E  BESZÉD     G  LIFT     Y  ARÉNA     P  SÚGÓ     F10  KILÉPÉS"
+
+func check_city():
+ muted=true
+ await get_tree().physics_frame
+ player.position=Vector3(15,0,22)
+ for floor_num in [1,2,0]:
+  var event=InputEventKey.new()
+  event.physical_keycode=KEY_G
+  event.pressed=true
+  _input(event)
+  assert(abs(player.position.y-floor_num*6)<0.2)
+ player.position=Vector3(0,0.1,18)
+ holster=false
+ spawn_wave()
+ shield=20
+ for idx in 3:
+  weapon=idx
+  equip()
+  delay=0
+  if not foes.is_empty(): cam.look_at(foes[0].position)
+  shoot()
+  lives(0.016)
+  combat(0.016)
+  await get_tree().physics_frame
+ assert(kills>0)
+ print("CITY_COMBAT_OK ",kills)
+
+func photo():
+ muted=true
+ holster=false
+ equip()
+ await RenderingServer.frame_post_draw
+ await RenderingServer.frame_post_draw
+ var image=get_viewport().get_texture().get_image()
+ image.resize(720,405)
+ var b64=Marshalls.raw_to_base64(image.save_jpg_to_buffer(0.82))
+ for k in range(0,b64.length(),3000): print("VIEW_",b64.substr(k,3000))
+ get_tree().quit()
