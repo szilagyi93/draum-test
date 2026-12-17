@@ -24,6 +24,12 @@ const voices=[
 function messages(body){
  const {stage,allies,text,history,phase}=body
  if(!Number.isInteger(stage)||!missions[stage]||typeof text!=='string'||text.length>480||!Array.isArray(history)||!Array.isArray(allies))throw Error('Bad request')
+ if(body.merchant===true){
+  const name=['Bori','Ákos','Kira','Márk','Noémi'][stage]
+  const price=Math.min(40,Math.max(20,Number(body.price)||40))
+  const sys='A neved '+name+', utcai kereskedő vagy a Helix negyedben. Tegezd a vevőt, magyarul, egy rövid mondatban reagálj az alkura. Egy elsősegélycsomag és egy 12 lövésre szóló plazmaerősítő ára darabonként '+price+' kredit. Egyik sem jár ingyen. A jó érveket értékeld, sértésre ne engedj. Csak JSON-t küldj, speech szöveggel és price egész számmal. Az új egységár 20 és '+price+' között lehet. A vásárlást a játékos intézi. Ne állítsd, hogy eladtál valamit.'
+  return [{role:'system',content:sys},...history.slice(-6).filter(v=>['assistant','user'].includes(v.role)&&typeof v.content==='string').map(v=>({role:v.role,content:v.content.slice(0,480)})),{role:'user',content:text}]
+ }
  const [name,role,story,power]=missions[stage]
  const contacts=missions.filter((m,i)=>allies.includes(i)).map(m=>m[0]).join(', ')
  const person=voices[stage]
@@ -46,7 +52,7 @@ function parse(raw){
  if(typeof v?.speech!=='string'||!v.speech.trim())throw Error('INVALID_REPLY')
  const action=['talk','stay','follow','divert','alarm','reconcile','assist'].includes(v.action)?v.action:'talk'
  const attitude=['warm','cold'].includes(v.attitude)?v.attitude:'neutral'
- return {speech:v.speech.trim().slice(0,650),help:v.help===true||action==='assist',action,attitude}
+ return {speech:v.speech.trim().slice(0,650),price:Number.isInteger(v.price)?v.price:undefined,help:v.help===true||action==='assist',action,attitude}
 }
 // A second pass may edit dialogue only, never the NPC's decision.
 function edited(turn,raw){
@@ -96,12 +102,17 @@ async function handle(req,res){
   if(!r.ok)throw Error('Basalt HTTP '+r.status)
   const reply=(await r.json()).choices?.[0]?.message?.content
   try{
-   const turn=await polish(parse(reply),input.stage,model,signal)
+   const turn=input.merchant===true?parse(reply):await polish(parse(reply),input.stage,model,signal)
+   if(input.merchant===true){
+    const ceiling=Math.max(20,Math.min(40,Number(input.price)||40))
+    if(!(turn.price>=20&&turn.price<=ceiling))turn.price=ceiling
+   }
    if(!res.destroyed)return send(200,{model,...turn})
    return
   }
   catch(err){
    if(attempt||signal.aborted)throw err
+   if(input.merchant===true){conversation[0].content+=' Érvényes JSON kell speech és price mezőkkel.';continue}
    conversation[0].content+=' A válasz kizárólag érvényes JSON objektum legyen, speech, action, attitude és help mezővel.'
   }
   }

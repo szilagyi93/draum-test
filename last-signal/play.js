@@ -110,11 +110,46 @@ function districtMap(){
   svg+='<text x="'+x+'" y="'+(y+1.3)+'" font-size="4" text-anchor="middle" fill="'+c+'">'+txt+'</text>'
  }
  for(const i of g.available())icon(i,{kit:'+',file:'◆',relay:'S'}[i.kind],{kit:'#68ff8a',file:'#ffcf55',relay:'#43ffff'}[i.kind])
+ icon(g.vendor,'$','#71ff86')
  icon(g.goal(),'◎','#fff')
  const [x,y]=point(g.p.x,g.p.z)
  svg+='<path d="M0 -2.2 L1.6 1.7 L0 1 L-1.6 1.7Z" fill="#fff" transform="translate('+x+' '+y+') rotate('+(g.p.a*180/Math.PI)+')"/></svg>'
  $('card').innerHTML='<div style="display:flex;align-items:center;gap:2cqw;text-align:left">'+svg+'<div style="flex:1"><small>0'+(g.stage+1)+' / 05 · ÉSZAK ↑</small><h2>'+districts[g.stage]+'</h2><p>◎ '+g.task()+'</p><p><em>S</em> · Szervizkapu a '+side+' oldalon. Az első terminált helyettesíti.<br><em>+</em> · Orvosi láda<br>◆ · Bizonyíték ('+g.evidence.length+'/5)<br>🔴 Őrök · <em>● Összekötő</em></p><p>'+(g.evidence.includes(g.stage)?g.intel[g.stage]:'Három bizonyítékkal az áldozatok titkainak felfedése nélkül is leleplezheted a Helixet.')+'</p><button id="closeMap">TAB · VISSZA</button></div></div>'
  $('closeMap').onclick=resume
+}
+function merchant(){
+ const shop=g.shop
+ $('card').innerHTML='<small>PIAC / '+districts[g.stage]+'</small><h2>'+shop.name+'</h2><p id="quote"></p><div id="log"></div><form><input id="input" placeholder="Alkudj magyarul…" maxlength="400" autocomplete="off"><button>KÜLDÉS</button></form><button id="kit">ELSŐSEGÉLY</button><button id="ammo">12 ERŐSÍTETT GOLYÓ</button><button id="leave">TOVÁBB</button>'
+ function refresh(){
+  $('quote').textContent=g.credits+' kredit · Egységár '+shop.price+' · Erősített lövés '+g.pierce+'/12'
+ }
+ refresh()
+ addLine('Az erősített golyó +18 sebzést ad. Van egy jobb ajánlatod?')
+ for(const v of shop.history)addLine(v.content,v.role==='user'?'you':'')
+ for(const id of ['kit','ammo'])$(id).onclick=()=>{
+  if(pending)return
+  addLine(g.trade(id)?(id==='kit'?'Elsősegélycsomag eltéve.':'Erősítő betöltve.'):(g.credits<shop.price?'Nincs elég kredited.':'Előbb használd el a töltetet.'),'you');refresh()
+ }
+ $('leave').onclick=()=>{pending?.abort();pending=null;resume()}
+ document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault()
+  const text=$('input').value.trim()
+  if(pending||!text)return
+  const ctrl=new AbortController();pending=ctrl
+  $('input').value='';addLine(text,'you');$('quote').textContent='Alku folyamatban…'
+  const timer=setTimeout(()=>ctrl.abort(),45000)
+  try{
+   const res=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({merchant:true,price:shop.price,text,history:shop.history,stage:g.stage,allies:g.allies})})
+   const v=await res.json()
+   if(ctrl!==pending)return
+   if(!res.ok||!v.speech)throw Error()
+   if(Number.isInteger(v.price)&&v.price>=20&&v.price<=shop.price)shop.price=v.price
+   addLine(v.speech);shop.history.push({role:'user',content:text},{role:'assistant',content:v.speech})
+   shop.history=shop.history.slice(-8)
+  }catch{if(ctrl===pending)addLine('Az alku most nem sikerült. A kiírt áron vásárolhatsz.','error')}
+  finally{clearTimeout(timer);if(ctrl===pending){pending=null;refresh()}}
+ }
+ $('input').focus()
 }
 function show(){
  if(shown===g.mode)return
@@ -133,6 +168,7 @@ function show(){
   $('go').onclick=resume;$('guide').onclick=()=>{g.mode='guide';show()};previewAI()
  }
  if(g.mode==='map')districtMap()
+ if(g.mode==='shop')merchant()
  if(g.mode==='guide'||g.mode==='pause'){
   html('PLASMA CITY  /  '+districts[g.stage],'Irányítás',help+'<br><br>A fedezék mögött guggolj le. Az EMP után közelről F-fel iktathatod ki az őröket. A pisztoly egy lövéssel kiiktathat egy gyanútlan őrt. Egérzár nélkül a nyilakkal is fordulhatsz.','JÁTÉK ▶',resume)
   const b=document.createElement('button');b.textContent='KÖRZET ÚJRA';b.onclick=()=>{g.load(g.stage);resume()};card.append(b)
@@ -192,22 +228,24 @@ function hud(){
  $('ret').textContent=g.hit>0?'×':'+'
  const near=dist(g.npc,p)<3&&(!g.phase||d>2.65)
  $('hint').textContent=near?'[E]  '+missions[g.stage][0]+'  /  Beszélgetés':active?(d>7?'Lépj be a türkiz körbe!':'Tartsd a zónát!'):g.phase===2&&g.stage===4?'':d<2.65?'[E]  '+g.task():!g.phase?'WASD · Mozgás    Egér · Nézet    P · Irányítás':''
+ if(g.atShop())$('hint').textContent='[E] '+g.shop.name+' · Kereskedés / alku'
  if(g.nearItem())$('hint').textContent='[E] '+g.nearItem().label
  const [x,y,z]=r.project(o.x,2.7,o.z),mark=$('marker')
  mark.style.left=(z<=0?(sin(a)>0?94:6):clamp(x/W*100,6,94))+'%'
  mark.style.top=(z<=0?52:clamp(y/H*100,25,76))+'%'
  mark.innerHTML=(z<=0?(sin(a)>0?'▶':'◀'):'◇')+' '+Math.round(d)+' m'
  let map='<i style="left:50%;top:50%;color:white">▲</i>'
- for(let e of [...g.actors,...g.available(),o]){
+ for(let e of [...g.actors,g.vendor,...g.available(),o]){
   if(e.hp<=0||dist(e,p)>35)continue
   let dx=e.x-p.x,dz=e.z-p.z
   const mx=50+(dx*cos(p.a)-dz*sin(p.a))*1.28,my=50-(dz*cos(p.a)+dx*sin(p.a))*1.28
-  map+='<i style="left:'+mx+'%;top:'+my+'%;color:'+(e.kind?'#'+e.color.toString(16).padStart(6,'0'):e===o?'#ffd554':e.npc||e.stun>0?'#44ffda':'#ff385c')+'">'+(e.kind?{file:'◆',kit:'+',relay:'S'}[e.kind]:e===o?'◆':'●')+'</i>'
+  map+='<i style="left:'+mx+'%;top:'+my+'%;color:'+(e.kind?'#'+e.color.toString(16).padStart(6,'0'):e===o?'#ffd554':e.npc||e.stun>0?'#44ffda':'#ff385c')+'">'+(e.vendor?'$':e.kind?{file:'◆',kit:'+',relay:'S'}[e.kind]:e===o?'◆':'●')+'</i>'
  }
  $('map').innerHTML=map
 }
 
 onkeydown=e=>{
+ if(g.mode==='shop'){if(e.code==='Escape')$('leave').click();return}
  if(g.mode==='map'){e.preventDefault();if(!e.repeat&&['Tab','Escape'].includes(e.code))resume();return}
  if(e.code==='Tab'&&g.mode==='play')e.preventDefault()
  if(g.mode==='talk'){

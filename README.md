@@ -45,3 +45,9 @@ Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A sze
 Kérj kíséretet vagy írj saját kérést. Ha a társ elfogadja, követ és hat másodpercenként lebéníthat egy riasztott őrt. T-vel rádión szólhatsz neki, hogy várjon. Körzetenként egyszer 16 másodperces elterelést is kérhetsz. A lövés megszakítja. Fenyegetésre az NPC riaszthatja a közeli őröket. Bocsánatkéréssel újra elnyerheted a bizalmát, de a riasztott őrök tovább keresnek. A Qwen dönt az akcióról, a játék ellenőrzi és hajtja végre. A szabad szöveges válasz önmagában nem vált ki akciót. Az őrök mozgása és harca helyi játékszabályokon alapul. Nincs mikrofonos mód.
 
 A `last-signal` mappában a `node test.cjs` tesztjátékos bemenetekkel végigmegy mind az öt körzeten támogatással és anélkül. Ellenőrzi a halált, az újrakezdést, a rejtvény időtúllépését, a renderelést és a modellválasz kezelését. A teszt nem kér élő modellválaszt. A képen a játék szoftveres 3D-renderelője által rajzolt képkocka látható, a böngészős kezelőfelület nélkül, csökkentett színmélységgel.
+
+## Plazmagolyók és utcai piac
+
+A lövedékek a csőtől indulnak, repülés közben esnek, az első eltalált akadályon vagy ellenfélen szikráznak. Az őrök piros, a társak zöld bénító, a játékos türkiz vagy arany lövedéket használnak. A rózsaszín a megerősített lövés. A célkereszt közelében lévő őr pillanatnyi helyére rásegít a célzás, a már kilőtt golyó nem követi. Mozgó célpontnál célozz elé, piros lövés elől X-szel térj ki.
+
+A járókelők megriadnak a lövésektől és a becsapódásoktól. A térképen dollárjel mutatja a körzeti kereskedőt. Menj oda és nyomj E-t. Az egységár 40 kredit. A Qwen 4 magyar nyelvű alku során 20 kreditig engedhet. Külön gombbal vehetsz gyógycsomagot vagy 12 lövésre +18 sebzést. A kereskedés offline is elérhető alapáron. Kezdőtőke 60 kredit, egy őr kiiktatása 5, egy bizonyíték felvétele 35 kreditet ér.

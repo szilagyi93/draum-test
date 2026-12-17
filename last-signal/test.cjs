@@ -25,7 +25,9 @@ function runDemo(seed=7,support=true){
      p.a=Math.atan2(e.x-p.x,e.z-p.z)-Math.asin(Math.min(.97,.93/distance))
      g.pitch=.048/.96-.29/(distance+2.95)
      if(distance<1.1){p.a=Math.atan2(e.x-p.x,e.z-p.z);tick({KeyS:true});continue}
-     tick({aim:true,fire:true})
+     // A shoulder can peek out while the barrel is obstructed. Sidestep after a blocked volley.
+     const blocked=g.paint.some(m=>m.col===0x40faff&&m.life>4.65&&dist(m,p)<distance+1)
+     tick({aim:true,fire:true,KeyA:blocked&&frame%150<75,KeyD:blocked&&frame%150>=75})
     }else{
      p.a=Math.atan2(x-p.x,z+d-p.z);g.pitch=0
      tick({KeyW:dist(p,dest)>.35,ShiftLeft:g.race>0})
@@ -96,6 +98,8 @@ a.decide({action:'reconcile'})
 a.decide({action:'follow',attitude:'warm'})
 a.leave()
 a.update(1/60)
+assert(a.actors[1].stun<=0,'no instant stun')
+for(let i=0;i<24;i++)a.update(1/60)
 assert(a.actors[1].stun>0,'cover fire')
 for(let i=0;i<130;i++)a.update(1/60,{KeyW:true})
 assert(a.npc.z>9,'escort moves')
@@ -166,5 +170,38 @@ assert(q.x>3&&cityTest.dash>2,'dash')
 cityTest.action('Tab')
 assert(cityTest.mode==='map','district map')
 assert(messages({stage:0,phase:0,history:[],text:'Ki Lili?',allies:[]})[0].content.includes('Nara Lili nővére'),'story')
+
+const arena=createGame(),guard=arena.actors[1]
+guard.x=1;guard.z=13
+const tickShot=()=>arena.update(1/60)
+arena.update(1/60,{tap:true})
+assert(guard.hp===70&&arena.shots.length===1,'no instant damage')
+assert(arena.crowd.some(c=>c.panic>0),'gunshot scares crowd')
+const round=arena.shots[0],vy=round.vy
+tickShot()
+assert(round.vy<vy&&round.z>3,'gravity')
+for(let i=0;i<18;i++)tickShot()
+assert(guard.hp===47&&arena.shots.length===0&&arena.sparks.length,'damage on impact once')
+arena.update(1/60,{tap:true})
+guard.x=6
+for(let i=0;i<22;i++)tickShot()
+assert(guard.hp===47,'moving out of line dodges ball')
+const cover=createGame()
+cover.p.x=-4;cover.p.z=11
+const incoming={x:-4,y:1,z:16,vx:0,vy:0,vz:-120,damage:20,enemy:true,col:0xff2222,life:2}
+cover.shots.push(incoming)
+cover.update(.08)
+assert(cover.p.hp===100&&cover.paint.length===1&&cover.sparks.length>0&&cover.shots.length===0,'swept cover')
+cover.shots.push({...incoming,x:-4,z:12,y:1,life:2})
+cover.update(.02)
+assert(cover.p.hp===80,'incoming damage')
+const storeGame=createGame()
+storeGame.p.x=storeGame.vendor.x;storeGame.p.z=storeGame.vendor.z
+storeGame.interact()
+assert(storeGame.mode==='shop'&&storeGame.trade('ammo')&&storeGame.pierce===12,'buy boost')
+assert(storeGame.credits===20&&!storeGame.trade('kit'),'insufficient credit')
+storeGame.shop.price=20
+assert(storeGame.trade('kit')&&storeGame.credits===0,'negotiated price')
+assert(messages({stage:0,merchant:true,price:30,text:'Alku?',history:[],allies:[]})[0].content.includes('Bori'),'trader prompt')
 
 console.log('PASS')
