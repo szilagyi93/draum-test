@@ -1,3 +1,4 @@
+import { EchoFight } from '../scripts/echo-fight.js';
 import { blocks, HALF, walls } from '../scripts/district.js';
 import { Megacity } from '../scripts/megacity.js';
 // Plasma City: a compact cyberpunk neighbourhood. Street along X, buildings on both sides,
@@ -123,6 +124,7 @@ export default node(Node3D, { name: 'Main' }, [
   node(DialogueUI, { name: 'Dialogue' }),
   node(ObservatoryUI, { name: 'ObservatoryUI' }),
   node(City, { name: 'City' }),
+  node(EchoFight, { name: 'EchoFight' }),
   courier('AirFreight', 1, '#ffb840'),
   courier('NightCab', -1, '#ff408a'),
   courier('MedEvac', -1, '#48ffce'),

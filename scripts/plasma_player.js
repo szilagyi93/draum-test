@@ -1,3 +1,4 @@
+import { HALF } from './district.js';
 import { CharacterBody3D, Input, RigidBody3D } from 'draum';
 import * as THREE from 'three';
 
@@ -66,7 +67,7 @@ export class PlasmaPlayer extends CharacterBody3D {
     this._wasInAir = inAir;
 
     // out of the district or below the world: back to the start
-    if (this.position.y < -8 || Math.abs(this.position.x) > 46 || Math.abs(this.position.z) > 46) {
+    if (this.position.y < -8 || Math.abs(this.position.x) > HALF + 2 || Math.abs(this.position.z) > HALF + 2) {
       this.position.set(this.spawn[0], this.spawn[1], this.spawn[2]);
       this.velocity.set(0, 0, 0);
     }

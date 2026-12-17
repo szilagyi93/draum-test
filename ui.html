@@ -162,13 +162,29 @@
     width: min(91vh, 94vw, 780px); border: 1px solid #6df8ee80; border-radius: 12px;
     box-shadow: 0 0 64px #010811; pointer-events: none;
   }
+  #echo-hud {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    width: min(540px, 50%); pointer-events: none; text-align: center;
+    background: linear-gradient(90deg, #08102080, #1d1029fa, #08102080);
+    border-top: 2px solid #fe447e; padding: 10px 12px; color: #ffe4eb;
+    font: 600 13px/1.6 ui-monospace, monospace; white-space: pre-line;
+  }
+  #echo-hud::first-line { color: #73f5ff; font-weight: 800; }
+  #echo-hud:empty { display: none; }
+  #echo-flash {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, #ff133d 110%);
+  }
 </style>
+<div id="echo-flash"></div>
+<div id="echo-hud"></div>
 <div id="title">PLASMA CITY<small>7. KÖRZET  /  ÉJFÉLI MŰSZAK</small></div>
 <div id="hints">
   <b>WASD</b> move · <b>SPACE</b> jump · <b>SHIFT</b> sprint<br>
   <b>MOUSE</b> look (click to capture) · <b>WHEEL</b> distance<br>
   <b>F</b> talk to nearest citizen · <b>V</b> mic · <b>O</b> observatory<br>
-  <b>L</b> day / night · <b>Q</b> quality · <b>M</b> térkép
+  <b>L</b> day / night · <b>Q</b> quality · <b>M</b> térkép<br>
+  <b>B</b> VISSZHANG · harci küldetés a főúton
 </div>
 <div id="mode">NIGHT</div>
 <div id="quality">HIGH</div>

@@ -932,6 +932,8 @@ export class PlasmaNPC extends CharacterBody3D {
       messages[0].content += '\nLocal news: ' + story.context(this.profileId) +
         ' Discuss it only if relevant. The player controls the power choice. Never claim to have switched it yourself. Match the language of the latest player message.';
     }
+    const aftermath = this.tree.find('EchoFight')?.outcome;
+    if (aftermath && this.convo.active) messages[0].content += '\nDistrict broadcast: ' + aftermath;
     this.convo.directive = hint;
     if (hint) {
       this.convo.requestLanguage = parseEnglishDirective(userMessage) ? 'English' : 'Hungarian';

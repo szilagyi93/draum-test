@@ -81,6 +81,7 @@ function marquees(parent) {
   const mesh = new THREE.Mesh(mergeGeometries(panels, false), new THREE.MeshBasicMaterial({ map: atlas }));
   parent.add(mesh);
   for (const part of panels) part.dispose();
+  return atlas;
 }
 
 function architecture(parent) {
@@ -174,12 +175,12 @@ function architecture(parent) {
   glow.flush();
   windows.flush();
   pools.flush();
-  marquees(parent);
+  return marquees(parent);
 }
 
 export class Megacity extends Node3D {
   ready() {
-    architecture(this);
+    this.atlas = architecture(this);
     this.people = population();
     this.cars = traffic();
     this.body = new Boxes(this, 2200, new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.24 }));
@@ -200,6 +201,24 @@ export class Megacity extends Node3D {
     this.visits = new Set();
     this.nextMap = 0;
     this.mapOpen = false;
+  }
+
+  broadcastEvidence() {
+    const ctx = this.atlas.image.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    blocks.forEach((b, i) => {
+      if (b.id || i % 2) return;
+      const x = (i % 4) * 512, y = Math.floor(i / 4) * 128;
+      ctx.fillStyle = '#b30532';
+      ctx.fillRect(x, y, 512, 128);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 56px monospace';
+      ctx.fillText('HELIX // LEAK', x + 256, y + 43, 480);
+      ctx.font = 'bold 25px monospace';
+      ctx.fillText('LOPOTT EMLÉKEK  •  07', x + 256, y + 96);
+    });
+    this.atlas.needsUpdate = true;
   }
 
   nearby(player) {
@@ -229,6 +248,16 @@ export class Megacity extends Node3D {
     }
     this.updateMap(player);
     const actors = this.tree.getNodesInGroup('npc').map(n => n.position);
+    const cordon = this.tree.find('EchoFight')?.engaged;
+    if (cordon) {
+      for (const p of this.people) {
+        if (Math.abs(p.pathZ) < 6 && Math.abs(p.x) < 33) {
+          p.dir = p.x < 0 ? -1 : 1;
+          p.pause = 0;
+          p.x += p.dir * dt * 3.4;
+        }
+      }
+    }
     advance(this.people, this.cars, dt, [player, ...actors]);
     const low = this.tree.find('Quality')?.level === 'low';
     for (const person of this.people) {
@@ -237,6 +266,7 @@ export class Megacity extends Node3D {
     }
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i];
+      if (cordon && Math.abs(car.z) < 4) continue;
       if (Math.hypot(car.x - player.x, car.z - player.z) < (low ? 42 : 75)) this.drawCar(car, i);
     }
     this.body.flush();
