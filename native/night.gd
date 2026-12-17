@@ -42,12 +42,10 @@ var dead = false
 var waiting = false
 var history = {}
 var voice_thread = Thread.new()
-var audio = null
 var beat = 0.0
 var step = 0
 var sounds = {}
 var music = true
-var contrast = false
 
 func put(parent, obj, pos):
  parent.add_child(obj)
@@ -64,7 +62,7 @@ func material(col, power):
   if power > 0:
    m.emission_enabled = true
    m.emission = Color(col)
-   m.emission_energy_multiplier = power
+   m.emission_energy_multiplier = power*0.65
   mats[key] = m
  return mats[key]
 
@@ -128,8 +126,8 @@ func city():
  env.ambient_light_energy = 0.75
  env.tonemap_mode = Environment.TONE_MAPPER_ACES
  env.glow_enabled = true
- env.glow_intensity = 1.1
- env.glow_bloom = 0.13
+ env.glow_intensity = 0.75
+ env.glow_bloom = 0.035
  env.fog_enabled = true
  env.fog_density = 0.012
  env.fog_light_color = Color("553672")
@@ -222,6 +220,7 @@ func words(label,pos,size,col):
 func _ready():
  seed(2091)
  city()
+ market()
  put(self,player,Vector3(0,0.12,18))
  var collider = put(player,CollisionShape3D.new(),Vector3(0,0.9,0))
  collider.shape = CapsuleShape3D.new()
@@ -283,9 +282,9 @@ func equip():
 func resident(i):
  var root = Node3D.new()
  var y = (i%3)*6
- var x = (1 if i%2 else -1)*(randf_range(15,19) if y else randf_range(2,7))
+ var x = (1 if i%2 else -1)*(randf_range(15,19) if y else randf_range(2,4.7))
  put(self,root,Vector3(x,y,randf_range(-35,35)))
- if i==0: root.position = Vector3(-1,0,14.8)
+ if i==0: root.position = Vector3(-1.6,0,14.65)
  var col = [CY,PK,AU,"a46bff","7afe81"][i%5]
  box(root,Vector3(0,1.11,0),Vector3(0.54,0.7,0.34),["33516c","703457","22534c","383353"][i%4])
  box(root,Vector3(0,1.68,0),Vector3(0.37,0.41,0.36),"292948")
@@ -388,8 +387,6 @@ func answer(_result,code,_headers,body):
   if speaking!=null: say("Qwen offline • E újracsatlakozás")
   return
  var data = parsed.data
- if not data is Dictionary:
-  return
  if data.has("data"):
   for item in data.data:
    if "qwen" in str(item.id).to_lower():
@@ -519,19 +516,34 @@ func combat(dt):
   var target=cam.global_position
   var dir=f.position.direction_to(target)
   var d=f.position.distance_to(target)
-  f.look_at(target,Vector3.UP,true)
+  if d>0.01 and absf(dir.y)<0.999: f.look_at(target,Vector3.UP,true)
   var goal=dir*clampf(d-6,-3,3)+Vector3(sin(tick+f.get_index()),0,cos(tick*1.4+f.get_index()))
   goal.y=target.y+0.65+0.45*sin(tick*3+f.get_index())-f.position.y
   f.position+=goal*dt
   var cooldown=f.get_meta("cool")-dt
   if cooldown<=0 and d<23 and clear_path(f.position,target).is_empty():
-   beam(f.position,target+Vector3.DOWN*0.32,PK)
-   if shield<=0 and dash<2.6:
-    hp-=4
-    hurt=0.26
-    tone(86,0.17,-12,0.3)
+   var bolt=box(self,f.position,Vector3(0.16,0.16,0.42),PK,5)
+   if absf(dir.y)<0.999: bolt.look_at(target)
+   bolt.set_meta("velocity",dir*14)
+   bolt.set_meta("ttl",2.0)
+   fx.append(bolt)
    cooldown=2.3
   f.set_meta("cool",cooldown)
+ for bolt in fx.duplicate():
+  var dest=bolt.position+bolt.get_meta("velocity")*dt
+  var life=bolt.get_meta("ttl")-dt
+  var impact=dest.distance_to(cam.global_position)<0.69
+  if impact and shield<=0 and dash<2.6:
+   hp-=5
+   hurt=0.26
+   tone(86,0.17,-12,0.3)
+  if life<=0 or impact or not clear_path(bolt.position,dest).is_empty():
+   if life>0: burst(dest,PK,5)
+   bolt.queue_free()
+   fx.erase(bolt)
+  else:
+   bolt.position=dest
+   bolt.set_meta("ttl",life)
  if hp<=0:
   dead=true
   sub.text="JELVESZTÉS    //    R • újrakezdés"
@@ -557,6 +569,7 @@ func _input(e):
  match e.physical_keycode:
   KEY_ESCAPE,KEY_P:
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+   caption=0
    sub.text="SZÜNET   /   Kattints a folytatáshoz    F10 • kilépés\nWASD • mozgás    Shift • futás    Space ×2 • dupla ugrás    X • kitérés\nE • beszélgetés    N • beszéd    U • zene    Y • drónharc    L • fegyver"
   KEY_F10: get_tree().quit()
   KEY_SPACE:
@@ -577,6 +590,8 @@ func _input(e):
    else:
     for f in foes: f.queue_free()
     foes.clear()
+    for bolt in fx: bolt.queue_free()
+    fx.clear()
     wave=0
     hp=100
     say("Drónpróba leállítva")
@@ -693,3 +708,41 @@ func photo():
  var b64=Marshalls.raw_to_base64(image.save_jpg_to_buffer(0.82))
  for k in range(0,b64.length(),3000): print("VIEW_",b64.substr(k,3000))
  get_tree().quit()
+
+func market():
+ var labels=["SUSHI","MODS","RAMEN","KÖD","DATA","TEA"]
+ for side in [-1,1]:
+  var col=CY if side>0 else PK
+  for i in 6:
+   var z=11-i*9
+   var x=side*6.9
+   var tint=AU if i%2==0 else col
+   solid(Vector3(x,0.48,z),Vector3(2.6,0.96,3.8),"44324b")
+   box(self,Vector3(x,1,z),Vector3(2.85,0.1,4),"13142a")
+   box(self,Vector3(x,0.8,z+1.93),Vector3(2.55,0.06,0.1),tint,1.8)
+   for a in [-1,1]:
+    box(self,Vector3(x+a*1.22,1.87,z+1.78),Vector3(0.095,2,0.095),"713752")
+    box(self,Vector3(x+a*1.22,1.87,z-1.78),Vector3(0.095,2,0.095),"713752")
+   for k in 9:
+    box(self,Vector3(x-1.44+k*0.36,2.95,z),Vector3(0.36,0.18,4.7),"c63550" if k%2 else "ffc485",0.48).rotation.x=0.11
+    box(self,Vector3(x-1.44+k*0.36,2.55,z+2.32),Vector3(0.36,0.33,0.08),"c63550" if k%2 else "ffc485",0.5)
+    box(self,Vector3(x-1+k*0.25,1.21,z+1.43),Vector3(0.18,0.3+(k%3)*0.13,0.23),[AU,"a4fdae",PK][k%3],0.7)
+   for k in 3:
+    var px=x-0.8+k*0.8
+    box(self,Vector3(px,2.16,z+2),Vector3(0.31,0.48,0.31),tint,1.5)
+    for h in [1.91,2.41]:
+     box(self,Vector3(px,h,z+2),Vector3(0.33,0.05,0.33),"35213c")
+   lamp(Vector3(x,1.9,z+2.45),tint,5.5,4)
+   box(self,Vector3(x,3.43,z+1),Vector3(3.1,0.91,0.18),"120f29")
+   sign3(Vector3(x,3.43,z+1.12),labels[(i+int(side+1))%6],col,0.011)
+   box(self,Vector3(side*7.9,3,z-3),Vector3(0.38,6,0.46),"37374e")
+   box(self,Vector3(side*7.66,3,z-3),Vector3(0.06,5.6,0.12),col,1.2)
+  for k in 15:
+   box(self,Vector3(side*4.85,0.017,36-k*5),Vector3(0.08,0.025,4.6),"7d7a96",0.24)
+ for i in 17:
+  var h = 4.65+0.013*(i-8)*(i-8)
+  box(self,Vector3((i-8)*0.88,h,8),Vector3(0.91,0.04,0.04),"272339")
+  if i%2==0:
+   box(self,Vector3((i-8)*0.88,h-0.25,8),Vector3(0.23,0.41,0.23),AU if i%4 else PK,1.7)
+ lamp(Vector3(0,4,13),"ff9776",10,3.6)
+ lamp(Vector3(-3,3,18),CY,9,3)

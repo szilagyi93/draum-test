@@ -27,7 +27,7 @@ jobs:
       - name: Inspect view
         working-directory: native
         continue-on-error: true
-        run: timeout 50 xvfb-run -a /tmp/godot --rendering-method gl_compatibility --resolution 960x540 -- --photo
+        run: timeout 50 xvfb-run -a /tmp/godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 960x540 -- --photo
       - name: Export Windows x64
         working-directory: native
         run: |
