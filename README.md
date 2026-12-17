@@ -18,11 +18,19 @@ Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést 
 - OVERKILL.bat -Package külön Windows Development buildet készít az Overkill\Archive mappába és elindítja. A teljes kimeneti mappát tartsd együtt.
 - Hiba esetén a fordítási kimenetet és az Overkill\Saved\Logs mappát ellenőrizd.
 
+## RIPSAW és OVERDRIVE
+
+Tartsd nyomva a V gombot a forgó pengéhez. Hatótávja nagyjából két méter. A SPLAT-36 találata hat másodpercre megjelöli az ellenfelet. A penge ezalatt 2,6-szeres sebzést okoz. Közelről megjelenik a V jelzés. Aktív ellenfél eltalálásakor a penge három életerőt ad és újra használhatod a kitérést.
+
+Három kiiktatás után öt másodpercig tart az OVERDRIVE, ha két kiiktatás között legfeljebb 4,25 másodperc telik el. Az aktuális tár megtelik, a mozgás 32%-kal gyorsul, a lövés és az újratöltés időzítője 52%-kal gyorsabban jár. A három csík a sorozatot mutatja. Egy harcképtelen ellenfél csak egyszer számít.
+
+A lövészek rövid fényjelzést adnak sorozat előtt. Ha közben fedezékbe húzódsz, a sorozatot az utolsó látott pontra fejezik be. Az ép lábú, könnyű ellenfelek kitérhetnek egy látható lövedék elől, utána 2,25 másodpercig újra támadhatók kitérés nélkül.
+
 ## IRON BASIN
 
 A CARGO 77 felirat alatt menj át a tankudvarba. Az oldalsó rámpák a felső átkelőre vezetnek. A győzelemhez állítsd meg az öt hullámot és semmisítsd meg az ellenséges T-91 tankot. Ha a lánctalp tönkremegy, a tank megáll. A torony sérülésével hét másodpercre elnémíthatod az ágyút. A narancssárga gyenge pontok találata sokkal többet sebez. Az EMP öt másodperces zavarást okoz. A KITÉRÉS feliratnál mozdulj ki a célrögzítésből.
 
-A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. A festék önállóan fénylik, a legutóbbi hat találat színes fényt is vet. Az egymásra kerülő színek is megmaradnak a testrészen, amíg az a pályán van.
+A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. Az összes festékfolt folyamatosan fénylik, és a régebbi találatok is vetnek fényt. Az egymáshoz közeli foltok egy 54 cm-es cellán belül az első találat fényforrását használják. A pigment saját színe ettől független.
 
 A kézre és lábra célzott közvetlen találatok külön sérülést okoznak. Két láb nélkül az ellenfél egy helyben marad, de fegyverrel még tüzelhet. A harcképtelen ellenfél élve maradhat, a hullám továbblép. Égés, robbanás és törzstalálat továbbra is halálos lehet.
 
@@ -36,6 +44,7 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 | Alapgomb | Funkció |
 | --- | --- |
+| V nyomva | RIPSAW forgó penge |
 | G | M-8 félautomata pisztoly, ismét megnyomva visszaváltás |
 | WASD, Shift, dupla Space, X | Mozgás, sprint, dupla ugrás, kitérés |
 | Q / E nyomva | Kihajolás balra / jobbra. A fejedet ilyenkor is eltalálhatják. |
@@ -75,7 +84,7 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 A Singularity lövedékével húzd egy helyre az ellenfeleket, majd válts az Arc láncvillámára. A Blackout rövid időre megbénítja a csoportot. A robbanótöltetekkel vigyázz közelről, a hatásuk fedezéken át is érvényesül. Az akna becsapódáskor élesedik, 24 másodperc után magától robban.
 
-A SPLAT-36 sebez és színes nyomot hagy a falakon, tárgyakon és testrészeken. A festékfoltoknak nincs időkorlátjuk vagy darabszám miatti törlésük. A pálya újratöltése vagy a hordozó tárgy végleges eltávolítása törli őket. A folyamatos festés növeli a memóriaigényt. K kikapcsolja a következő véres hatásokat, a festék továbbra is látható.
+A SPLAT-36 sebez és színes nyomot hagy a falakon, tárgyakon és testrészeken. A festékfoltoknak nincs időkorlátjuk vagy darabszám miatti törlésük. A hordozó tárgy eltávolításakor a festék az alatta talált felületre kerül. A pálya újratöltése törli a foltokat. A folyamatos festés növeli a memóriaigényt. K kikapcsolja a következő véres hatásokat, a festék továbbra is látható.
 
 Az emberi zsoldosok és a páncélosok szabályalapú útkeresést használnak. A lövészek fedezéket keresnek, oldalaznak és a játékos mozgása elé céloznak. A térkép a rombolás után újra ellenőrzi a járható helyeket. A pályára szabott útvonalteszt a szintek közötti kapcsolatokat vizsgálja, a tényleges ütközéseket Unrealben kell ellenőrizni.
 

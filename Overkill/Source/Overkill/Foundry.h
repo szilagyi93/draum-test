@@ -27,6 +27,9 @@ struct FStreetTarget {
     bool Retired=false;
     int Task=0;
     float Suppression=0, Peek=0;
+    Night::Tactics Brain;
+    FVector Sidestep=FVector::ZeroVector, Watch=FVector::ZeroVector;
+    float Tagged=0, Flinch=0;
     FVector LastSeen=FVector::ZeroVector;
     float Freeze=0, Wound=0;
     TArray<UStaticMeshComponent*> Pieces;
@@ -42,6 +45,7 @@ struct FClubShot {
     int Kind;
     UStaticMeshComponent* Mesh;
     int Bounces=0, Dye=0;
+    bool Blade=false;
 };
 
 UCLASS()
@@ -130,7 +134,17 @@ private:
     TArray<LitPiece> Neons;
     TArray<USceneComponent*> Signs;
     TArray<int> WingSteps[2];
-    TArray<TWeakObjectPtr<UPointLightComponent>> PigmentLights;
+    TMap<uint32,TMap<FIntVector,TWeakObjectPtr<UPointLightComponent>>> PigmentLights;
+    void PreserveDye(USceneComponent* Surface);
+    void MeatImpact(FStreetTarget& Bot,FVector Point,FVector Direction,bool Heavy);
+    void Shred(float Dt,bool Held);
+    void RhythmHit();
+    Night::Rhythm Rhythm;
+    float SawSpin=0, SawDelay=0, SawBuzz=0, Pulse=0, HitStop=0, Carnage=0;
+    bool Cutting=false;
+    USceneComponent* DiscRoot=nullptr;
+    FVector WingGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
+    float SearchPhase=0;
     bool Black[4]={};
     float NoiseTime=0, ScanTime=0, Bonus=0;
     FVector Contact=FVector::ZeroVector;

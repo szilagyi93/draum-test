@@ -98,5 +98,27 @@ int main() {
     assert(!tankBoss.hit(1,180) && !tankBoss.tracks);
     assert(!tankBoss.hit(2,265) && tankBoss.jam==7);
     assert(tankBoss.hit(3,530) && !tankBoss.hit(0,1));
+    assert(Night::glowCell(-1)==-1 && Night::glowCell(53)==0 && Night::glowCell(54)==1);
+    assert(Night::bladeDamage(43,0)==43 && Night::bladeDamage(43,.5f)>110);
+    Night::Rhythm chain;
+    assert(!chain.connect());
+    chain.tick(5);
+    assert(chain.streak==0 && !chain.connect());
+    chain.tick(3);
+    assert(!chain.connect());
+    chain.tick(4);
+    assert(chain.connect() && chain.surge==5);
+    chain.tick(5.1f);
+    assert(chain.surge==0);
+    Night::Tactics guard;
+    guard.tick(.02f,true);
+    assert(!guard.searching() && !guard.evade(true,false));
+    assert(guard.evade(true,true) && !guard.evade(true,true));
+    guard.tick(.25f,false);
+    assert(guard.suppress(true,true) && !guard.suppress(false,true));
+    guard.tick(1.2f,false);
+    assert(!guard.suppress(true,true) && guard.searching() && !guard.evade(true,true));
+    guard.tick(1,true);
+    assert(!guard.searching() && guard.evade(true,true));
     puts("OVERKILL_RULES_OK");
 }

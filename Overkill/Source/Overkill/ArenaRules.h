@@ -78,6 +78,39 @@ struct Armour {
 inline bool detectable(bool dark,bool flashlight,bool shooting,double distance){
     return !dark || flashlight || shooting || distance<365;
 }
+inline float bladeDamage(float base,float tag){ return tag>0 ? base*2.6f : base; }
+inline int glowCell(double cm){ return int(std::floor(cm/54.)); }
+struct Rhythm {
+    int streak=0;
+    float window=0, surge=0;
+    void tick(float dt){
+        window=std::max(0.f,window-dt);
+        surge=std::max(0.f,surge-dt);
+        if(window==0) streak=0;
+    }
+    bool connect(){
+        window=4.25f;
+        if(++streak<3) return false;
+        streak=0; surge=5; return true;
+    }
+};
+struct Tactics {
+    float unseen=20, dodge=0, recovery=0, replan=0, commit=0;
+    int side=1;
+    void tick(float dt,bool visible){
+        unseen=visible?0.f:unseen+dt;
+        dodge-=dt; recovery-=dt; replan-=dt; commit-=dt;
+    }
+    bool evade(bool threatened,bool mobile){
+        if(!threatened || !mobile || recovery>0) return false;
+        dodge=.32f; recovery=2.25f; side=-side;
+        return true;
+    }
+    bool suppress(bool ranged,bool recentBurst) const {
+        return ranged && recentBurst && unseen>0 && unseen<.68f;
+    }
+    bool searching() const { return unseen>1.3f; }
+};
 inline int Limb(int id) {
     if(id==17) return 3;
     if(id<4 || id>15) return -1;
