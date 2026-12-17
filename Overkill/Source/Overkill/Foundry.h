@@ -87,7 +87,7 @@ private:
     void Sever(FStreetTarget& Bot,int Limb,FVector Force);
     void Detail(FStreetTarget& Bot,int Color);
     void Report(int Slot);
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> DyeMarks;
+    TMap<uint64,TWeakObjectPtr<UInstancedStaticMeshComponent>> PigmentBatches;
     void PaintBurst(const FHitResult& Hit,FVector Flight,int Dye);
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<USceneComponent> Grip;

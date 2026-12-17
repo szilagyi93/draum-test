@@ -22,7 +22,7 @@ Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést 
 
 A CARGO 77 felirat alatt menj át a tankudvarba. Az oldalsó rámpák a felső átkelőre vezetnek. A győzelemhez állítsd meg az öt hullámot és semmisítsd meg az ellenséges T-91 tankot. Ha a lánctalp tönkremegy, a tank megáll. A torony sérülésével hét másodpercre elnémíthatod az ágyút. A narancssárga gyenge pontok találata sokkal többet sebez. Az EMP öt másodperces zavarást okoz. A KITÉRÉS feliratnál mozdulj ki a célrögzítésből.
 
-A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. A festék önállóan fénylik, a legutóbbi hat találat színes fényt is vet. Minden testrészen az utolsó festékfolt marad meg, amíg a testrész a pályán van.
+A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. A festék önállóan fénylik, a legutóbbi hat találat színes fényt is vet. Az egymásra kerülő színek is megmaradnak a testrészen, amíg az a pályán van.
 
 A kézre és lábra célzott közvetlen találatok külön sérülést okoznak. Két láb nélkül az ellenfél egy helyben marad, de fegyverrel még tüzelhet. A harcképtelen ellenfél élve maradhat, a hullám továbblép. Égés, robbanás és törzstalálat továbbra is halálos lehet.
 
@@ -75,7 +75,7 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 A Singularity lövedékével húzd egy helyre az ellenfeleket, majd válts az Arc láncvillámára. A Blackout rövid időre megbénítja a csoportot. A robbanótöltetekkel vigyázz közelről, a hatásuk fedezéken át is érvényesül. Az akna becsapódáskor élesedik, 24 másodperc után magától robban.
 
-A SPLAT-36 sebez és színes nyomot hagy a falakon, tárgyakon és testrészeken. A legrégebbi foltok fokozatosan eltűnnek, ahogy az új találatok átveszik a helyüket. K kikapcsolja a következő véres hatásokat, a festék továbbra is látható.
+A SPLAT-36 sebez és színes nyomot hagy a falakon, tárgyakon és testrészeken. A festékfoltoknak nincs időkorlátjuk vagy darabszám miatti törlésük. A pálya újratöltése vagy a hordozó tárgy végleges eltávolítása törli őket. A folyamatos festés növeli a memóriaigényt. K kikapcsolja a következő véres hatásokat, a festék továbbra is látható.
 
 Az emberi zsoldosok és a páncélosok szabályalapú útkeresést használnak. A lövészek fedezéket keresnek, oldalaznak és a játékos mozgása elé céloznak. A térkép a rombolás után újra ellenőrzi a járható helyeket. A pályára szabott útvonalteszt a szintek közötti kapcsolatokat vizsgálja, a tényleges ütközéseket Unrealben kell ellenőrizni.
 

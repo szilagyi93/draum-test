@@ -466,6 +466,9 @@ void AFoundryRunner::SwitchOff(int Index){
     V At=Unit.Lens->GetComponentLocation();
     for(auto& L:Lamps) if(L.Lens && L.Zone==Zone && (All || &L==&Unit)){
         if(L.Bulb) L.Bulb->SetVisibility(false);
+        TArray<USceneComponent*> Fittings;
+        L.Lens->GetChildrenComponents(false,Fittings);
+        for(auto* Fitting:Fittings) Fitting->DestroyComponent();
         L.Lens->DestroyComponent(); L.Lens=nullptr;
     }
     Sparks(At,Amber,15); Tone(156,.26f,.5f,.8f);
@@ -1046,7 +1049,12 @@ void AFoundryRunner::Smash(FClubProp& Item,V Force){
     V P=Item.Part->GetComponentLocation();
     Item.State.life=0;
     Broken++;
-    if(Item.Fuel) Item.Part->DestroyComponent();
+    if(Item.Fuel){
+        TArray<USceneComponent*> Fittings;
+        Item.Part->GetChildrenComponents(false,Fittings);
+        for(auto* Fitting:Fittings) Fitting->DestroyComponent();
+        Item.Part->DestroyComponent();
+    }
     else Debris(Item.Part,Force);
     Item.Part=nullptr;
     Sparks(P,Item.Fuel?Amber:Aqua,Item.Fuel?35:6);
@@ -1065,11 +1073,27 @@ void AFoundryRunner::PaintBurst(const FHitResult& Hit,V Flight,int Dye){
     });
     double R=BodyHit?7.5:15.;
     V Origin=Hit.ImpactPoint+N*(BodyHit?2.4:1.6);
-    if(BodyHit){
-        // Keep one fresh complete stain per limb independently of the scenery FIFO.
-        TArray<USceneComponent*> OldPaint;
-        Surface->GetChildrenComponents(false,OldPaint);
-        for(auto* Spot:OldPaint) if(Spot->ComponentHasTag(TEXT("Pigment"))) Spot->DestroyComponent();
+    // Fixed surfaces share one batch per pigment. Moving surfaces own their local stamps.
+    bool MovingSurface=BodyHit || HullParts.Contains(Surface)
+        || Props.ContainsByPredicate([Surface](const FClubProp& Prop){return Prop.Part==Surface;})
+        || Lamps.ContainsByPredicate([Surface](const LampUnit& Unit){return Unit.Lens==Surface;});
+    USceneComponent* Anchor=MovingSurface?static_cast<USceneComponent*>(Surface):Stage->GetRootComponent();
+    const uint64 BatchId=(uint64(Anchor->GetUniqueID())<<32)|uint32(Dye);
+    auto& BatchRef=PigmentBatches.FindOrAdd(BatchId);
+    auto* Stains=BatchRef.Get();
+    if(!Stains || Stains->GetAttachParent()!=Anchor || Stains->GetInstanceCount()>=2048){
+        // Seal the full batch in place. Registered components live with their owner.
+        Stains=NewObject<UInstancedStaticMeshComponent>(Stage);
+        Stains->SetupAttachment(Anchor);
+        Stains->SetAbsolute(false,false,true);
+        Stains->SetStaticMesh(Ball);
+        Stains->SetMaterial(0,Mat(Dye,2));
+        Stains->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Stains->SetGenerateOverlapEvents(false);
+        Stains->SetCanEverAffectNavigation(false);
+        Stains->SetCastShadow(false);
+        Stains->RegisterComponent();
+        BatchRef=Stains;
     }
     // A small rolling pool illuminates nearby surfaces in the colour of the hit.
     if(PigmentLights.Num()>=6){
@@ -1086,16 +1110,10 @@ void AFoundryRunner::PaintBurst(const FHitResult& Hit,V Flight,int Dye){
     Spill->SetAttenuationRadius(154);
     Spill->RegisterComponent();
     PigmentLights.Add(TWeakObjectPtr<UPointLightComponent>(Spill));
+    TArray<FTransform> Splashes;
+    Splashes.Reserve(15);
     auto Dab=[&](V At,double Length,double Width,V Along){
-        while(!BodyHit && DyeMarks.Num()>=260){
-            if(auto* Old=DyeMarks[0].Get()) Old->DestroyComponent();
-            DyeMarks.RemoveAt(0);
-        }
-        auto* Mark=Piece(Stage->GetRootComponent(),At,V(BodyHit?4:1.6,Length,Width),Dye,4,false,
-            FRotationMatrix::MakeFromXY(N,Along).Rotator(),true);
-        Mark->AttachToComponent(Surface,FAttachmentTransformRules::KeepWorldTransform);
-        if(BodyHit) Mark->ComponentTags.Add(FName(TEXT("Pigment")));
-        else DyeMarks.Add(TWeakObjectPtr<UStaticMeshComponent>(Mark));
+        Splashes.Emplace(FRotationMatrix::MakeFromXY(N,Along).Rotator(),At,V(BodyHit?4:1.6,Length,Width)/100.);
     };
     Dab(Origin,R*(2.2+Slant),R*1.82,Tangent);
     for(int I=0;I<9;I++){
@@ -1116,6 +1134,7 @@ void AFoundryRunner::PaintBurst(const FHitResult& Hit,V Flight,int Dye){
             Shots.Add({Origin,Flow,.27f,1150.f,0.f,Fleck,Dot});
         }
     }
+    for(const FTransform& Stamp:Splashes) Stains->AddInstance(Stamp,true);
     Tone(325,.16f,.48f,.78f);
 }
 void AFoundryRunner::Impact(FClubShot& Shot,const FHitResult& H){
