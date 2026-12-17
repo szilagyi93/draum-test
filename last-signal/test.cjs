@@ -1,5 +1,5 @@
 const {createGame,renderer,draw,dist}=require('./engine.js')
-const {parse,messages}=require('./server.cjs')
+const {parse,messages,edited}=require('./server.cjs')
 function runDemo(seed=7,support=true){
  const g=createGame(seed),p=g.p,stats=[]
  const tick=k=>g.update(1/60,k)
@@ -115,4 +115,10 @@ assert(a.history.length===1&&a.person.trust===1,'retry memory')
 a.load(1)
 assert(a.social().reports[0].name==='Nara'&&a.social().reports[0].trust===1,'reputation')
 assert(parse('{"speech":"...","action":"anything"}').action==='talk','reject unknown action')
+const line={speech:'Veled én megyek.',action:'follow',attitude:'warm',help:true}
+const fixed=edited(line,'Veled megyek.')
+assert(fixed.speech==='Veled megyek.'&&fixed.action==='follow'&&fixed.help&&fixed.attitude==='warm','dialogue only')
+for(const bad of ['','<think>...','{"action":"alarm"}','Várj 42 percet!','Javítva: Igen.']){
+ assert(edited(line,bad)===line,'retain original dialogue')
+}
 console.log('PASS')
