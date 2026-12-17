@@ -2,9 +2,10 @@ name: Plasma City Windows
 on:
   push:
     branches: [plasma-native]
-    paths: ['native/**', '.github/workflows/plasma.yml']
+    paths: ['native/**', 'Nightfall.ps1', 'PLAY.bat', '.github/workflows/plasma.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,3 +42,28 @@ jobs:
         with:
           name: PlasmaCity-Windows
           path: build/
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check updater with previous successful release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .\Nightfall.ps1 -VerifyOnly
+      - uses: actions/download-artifact@v4
+        with:
+          name: PlasmaCity-Windows
+          path: candidate
+      - name: Launch native executable
+        shell: powershell
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP game.log
+          $game = Start-Process -FilePath .\candidate\PlasmaCity.exe -WindowStyle Hidden -ArgumentList "--headless --log-file `"$log`" --quit-after 100 -- --smoke" -PassThru
+          if (!$game.WaitForExit(45000)) { throw 'Launch timeout' }
+          Get-Content $log
+          if ($game.ExitCode -ne 0 -or !(Select-String -Path $log -Pattern CITY_COMBAT_OK) -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|ERROR:')) { throw 'Windows smoke failed' }
