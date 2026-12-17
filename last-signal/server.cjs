@@ -1,8 +1,10 @@
 // Local game + Qwen 4 bridge. No external dependencies.
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
 const {spawn}=require('node:child_process')
-const base='http://127.0.0.1:8080/v1'
-const root='http://127.0.0.1:8787'
+const aiPort=Number(process.env.BASALT_PORT||8080)
+if (!Number.isInteger(aiPort)||aiPort<1||aiPort>65535) throw Error('Invalid BASALT_PORT')
+const base='http://127.0.0.1:'+aiPort+'/v1'
+let root='http://127.0.0.1:8799'
 const {missions}=require('./engine.js')
 async function modelId(){
  const r=await fetch(base+'/models',{signal:AbortSignal.timeout(4500),redirect:'error'})
@@ -31,7 +33,7 @@ function parse(raw){
 const assets={'/':'index.html','/engine.js':'engine.js','/play.js':'play.js'}
 async function handle(req,res){
  const send=(code,v)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
- if(req.headers.host!=='127.0.0.1:8787'||req.headers.origin&&req.headers.origin!==root)return send(403,{})
+ if('http://'+req.headers.host!==root||req.headers.origin&&req.headers.origin!==root)return send(403,{})
  try{
   if(req.method==='GET'&&Object.hasOwn(assets,req.url)){
    const content=fs.readFileSync(path.join(__dirname,assets[req.url]))
@@ -53,10 +55,24 @@ async function handle(req,res){
   send(200,{model,...parse(reply)})
  }catch(err){console.warn(err.message);if(!res.destroyed)send(503,{error:err.message})}
 }
-if(require.main===module){
- http.createServer(handle).on('error',e=>{console.error(e.message);process.exitCode=1}).listen(8787,'127.0.0.1',()=>{
+function start(port=8799){
+ const server=http.createServer(handle)
+ server.on('error',e=>{
+  if(port && ['EADDRINUSE','EACCES'].includes(e.code)) {
+   console.log('Port '+port+' unavailable. Selecting a free port.')
+   start(0)
+   return
+  }
+  console.error(e.message)
+  process.exitCode=1
+ })
+ server.listen(port,'127.0.0.1',()=>{
+  root='http://127.0.0.1:'+server.address().port
   console.log('PLASMA CITY  '+root+'  /  Ctrl+C to stop')
-  if(process.platform==='win32')spawn('rundll32.exe',['url.dll,FileProtocolHandler',root],{windowsHide:true}).on('error',()=>console.log(root))
+  console.log('Qwen 4: '+base+'   Check: '+root+'/health')
+  if(process.platform==='win32'||process.env.WSL_DISTRO_NAME)
+   spawn('rundll32.exe',['url.dll,FileProtocolHandler',root],{windowsHide:true}).on('error',()=>console.log(root))
  })
 }
+if(require.main===module)start()
 module.exports={parse,messages,handle}

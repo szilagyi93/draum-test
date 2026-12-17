@@ -9,7 +9,7 @@ Egyjátékos, váll fölötti cyberpunk akciódemó magyarul. Az öt negyedben a
 1. A [ZIP-csomagot](https://github.com/szilagyi93/draum-test/archive/refs/heads/last-signal.zip) teljesen bontsd ki, például a `C:\AI\game` alá.
 2. [Node.js 22 vagy frissebb](https://nodejs.org/) kell **Windowsra**. A hordozható node.exe a START.cmd mellé is betehető. Nincs npm install, WSL vagy Draum függőség.
 3. Ha AI-val játszol, indítsd el a Qwen 4 modellt a Basaltban a 8080-as porton. A szerver a `http://127.0.0.1:8080/v1/models` listából a Qwen4 nevű modellt keresi. A súlyok nincsenek a csomagban. A régi 8731-es proxy nem szükséges.
-4. A kibontott repóban nyisd meg a **last-signal** mappát, és kattints duplán a **START.cmd** fájlra. A helyi játék címe [127.0.0.1:8787](http://127.0.0.1:8787). Hagyd nyitva a terminált. Leállítás Ctrl+C-vel.
+4. A kibontott repóban nyisd meg a **last-signal** mappát, és kattints duplán a **START.cmd** fájlra. A játék alapcíme [127.0.0.1:8799](http://127.0.0.1:8799). Foglalt portnál a szerver szabad portot választ. A terminálban a PLASMA CITY sor mutatja a tényleges címet. A modell portja a BASALT_PORT környezeti változóval állítható. Hagyd nyitva a terminált. Leállítás Ctrl+C-vel.
 5. A menü alján ellenőrizd a modell nevét. A sikeres modellfelismerés után Naránál próbáld ki a szabad szöveges párbeszédet. A küldetés akkor is indítható, ha nincs válasz. A fix nyitómondat a küldetésleírás része.
 
 A korábbi Draum-projekt és a Blackout változat fájljai megmaradtak. Ehhez a demóhoz csak a last-signal mappa kell. Más rendszeren ugyanebben a mappában `node server.cjs`, majd nyisd meg a helyi címet.
