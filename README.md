@@ -2,6 +2,16 @@
 
 Windowsos Unreal Engine 5.6 FPS-prototípus. Az új projekt az Overkill mappában van. A korábbi Godot-verzió a plasma-native ágon maradt. Qwen és WSL nélkül induló változatnak készült.
 
+## Bandák – szabad játék
+
+Az Enter alapból a bandaháborút indítja. A címképernyőn az F2 vagy a mód nevére kattintás visszavált az öthullámos arénára. Újrakezdéskor ismét a szabad játék az alapbeállítás.
+
+* A türkiz ION és a rózsaszín RAZOR egymásra is lő. Függetlenként 9 méteren belül rád is támadhatnak. A T rádióval az ION, majd a RAZOR oldalára állhatsz, végül ismét független leszel. Váltásonként 8 másodpercet kell várni.
+* A közelben lévő szövetségesek követnek, ha éppen nincs célpontjuk. Saját találatnál a szövetség felbomlik. Az eltalált banda 12 másodpercig messzebbről is üldöz. A bandák egymás elleni győzelmeiért nem jár pont. A városban legfeljebb 12 harcképes bandatag lehet egyszerre, folyamatosan érkezik utánpótlás.
+* Jelölj meg több ellenfelet a paintballal, majd nyomj Z-t. A 6 másodperces jelölés 27 méteren belül elektromos kisüléssel aktiválható. A találat 115 sebzést okoz, elkábítja a túlélőt és újra használhatod a kitérést. A kisülés 4 másodperc alatt töltődik újra. A festék megmarad.
+* Ha egy ellenséges lövész tartósan rálát a pozíciódra, aknatüzet kérhet. A piros kör a becsapódás helyén marad. 1,65 másodperced van kijutni belőle.
+* A szabad játékban nincs kötelező sorrend vagy győzelmi feltétel. A tankot bármikor megtámadhatod.
+
 ## Első indítás
 
 Git for Windows, Unreal Engine 5.6, Visual Studio 2022 (Game development with C++, MSVC v143 és Windows SDK) szükséges. Egyedi motorútvonalnál állítsd az UE_ROOT változót a motort tartalmazó könyvtárra, például D:\Epic\UE_5.6.
@@ -28,7 +38,7 @@ A lövészek rövid fényjelzést adnak sorozat előtt. Ha közben fedezékbe h�
 
 ## IRON BASIN
 
-A CARGO 77 felirat alatt menj át a tankudvarba. Az oldalsó rámpák a felső átkelőre vezetnek. A győzelemhez állítsd meg az öt hullámot és semmisítsd meg az ellenséges T-91 tankot. Ha a lánctalp tönkremegy, a tank megáll. A torony sérülésével hét másodpercre elnémíthatod az ágyút. A narancssárga gyenge pontok találata sokkal többet sebez. Az EMP öt másodperces zavarást okoz. A KITÉRÉS feliratnál mozdulj ki a célrögzítésből.
+A CARGO 77 felirat alatt menj át a tankudvarba. Az oldalsó rámpák a felső átkelőre vezetnek. Az arénában a győzelemhez állítsd meg az öt hullámot és semmisítsd meg az ellenséges T-91 tankot. Ha a lánctalp tönkremegy, a tank megáll. A torony sérülésével hét másodpercre elnémíthatod az ágyút. A narancssárga gyenge pontok találata sokkal többet sebez. Az EMP öt másodperces zavarást okoz. A KITÉRÉS feliratnál mozdulj ki a célrögzítésből.
 
 A négy körzetben külön lőhetők a lámpatestek. A sárga, csíkos POWER kapcsolószekrény a teljes helyi világítást lekapcsolja. A sötétítés 250 pontot és nyolc másodpercig gyorsabb kitérés-újratöltést ad. A zseblámpa és a tüzelés felfedheti a helyzeted. Az összes festékfolt folyamatosan fénylik, és a régebbi találatok is vetnek fényt. Az egymáshoz közeli foltok egy 54 cm-es cellán belül az első találat fényforrását használják. A pigment saját színe ettől független.
 
@@ -36,7 +46,7 @@ A kézre és lábra célzott közvetlen találatok külön sérülést okoznak. 
 
 ## VOLT 09
 
-Enter után öt hullámban 35 ellenfél érkezik. A VOLT 09 mögött találod a CARGO 77 rakodóudvart. A két oldalsó erkélyen át újabb rámpák vezetnek fel a SKYLINE hídra. Az utolsó két ellenfél irányát és távolságát a célkereszt körül látod. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden még harcképes ellenfél megölése 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
+Aréna módban Enter után öt hullámban 35 ellenfél érkezik. A VOLT 09 mögött találod a CARGO 77 rakodóudvart. A két oldalsó erkélyen át újabb rámpák vezetnek fel a SKYLINE hídra. Az utolsó két ellenfél irányát és távolságát a célkereszt körül látod. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden még harcképes ellenfél megölése 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
 
 ## Kezelés
 

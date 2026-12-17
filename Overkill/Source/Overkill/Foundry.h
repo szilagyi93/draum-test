@@ -18,7 +18,8 @@ struct FStreetTarget {
     Night::Heat State;
     FVector Pos, Knock=FVector::ZeroVector;
     float Timer=0, Phase=0, Speed=0, Stun=0;
-    int Kind=0;
+    int Kind=0, Gang=0;
+    FVector Home=FVector::ZeroVector;
     bool Human=false;
     int Skin=0, Burst=0;
     float Hide=0, Decision=0, SideBias=1, Advance=0;
@@ -165,6 +166,12 @@ private:
     void UpdateRoutes(float Dt);
     void Build();
     void Equip();
+    bool City=true, RivalDamage=false, Spotter=false;
+    Night::Turf Turf;
+    Night::Mortar Mortar;
+    FVector FuseAt=FVector::ZeroVector, Camp=FVector::ZeroVector;
+    float PulseWait=0, RingWait=0;
+    void StreetTick(float Dt,bool TriggerArc);
     void SpawnWave();
     void StepEnemies(float Dt);
     void StepShots(float Dt);

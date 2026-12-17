@@ -247,4 +247,44 @@ inline float Slider(int row,float x){
 inline float InitialSensitivity(float saved,bool migrated){
     return !migrated && std::abs(saved-1.f)<.001f?1.8f:std::clamp(saved,.1f,4.f);
 }
+
+struct Turf {
+    int ally=-1;
+    float radio=0, heat[2]={}, betrayal=0;
+    void tick(float dt){
+        radio=std::max(0.f,radio-dt);
+        betrayal=std::max(0.f,betrayal-dt);
+        for(float& h:heat) h=std::max(0.f,h-dt);
+    }
+    bool tune(){
+        if(radio>0) return false;
+        ally=ally==1?-1:ally+1;
+        if(ally>=0) heat[ally]=0;
+        radio=8;
+        return true;
+    }
+    void provoke(int gang){
+        if(ally==gang){ ally=-1; radio=12; betrayal=3; }
+        heat[gang]=12;
+    }
+    bool hunts(int gang,double distance) const {
+        return ally!=gang && distance<(heat[gang]>0?3200:ally>=0?2300:900);
+    }
+    int arrivals(int active) const { return active<=10?2:0; }
+};
+struct Mortar {
+    float rest=5, fuse=0, exposed=0;
+    bool tick(float dt,bool seen){
+        rest=std::max(0.f,rest-dt);
+        exposed=seen?exposed+dt:0;
+        if(fuse<=0) return false;
+        fuse=std::max(0.f,fuse-dt);
+        return fuse==0;
+    }
+    bool lock(){
+        if(rest>0 || exposed<2) return false;
+        fuse=1.65f; rest=9; exposed=0;
+        return true;
+    }
+};
 }

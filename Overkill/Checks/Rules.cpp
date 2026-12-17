@@ -120,5 +120,25 @@ int main() {
     assert(!guard.suppress(true,true) && guard.searching() && !guard.evade(true,true));
     guard.tick(1,true);
     assert(!guard.searching() && guard.evade(true,true));
+    Night::Turf turf;
+    assert(!turf.hunts(0,1000) && turf.hunts(1,850));
+    assert(turf.tune() && !turf.tune() && !turf.hunts(0,10) && turf.hunts(1,1900));
+    turf.provoke(0);
+    assert(turf.ally==-1 && turf.hunts(0,2900) && !turf.tune());
+    turf.tick(12);
+    assert(!turf.hunts(0,1000) && turf.tune());
+    turf.tick(8);
+    assert(turf.tune() && turf.ally==1);
+    turf.tick(8);
+    assert(turf.tune() && turf.ally==-1);
+    for(int active=0;active<=12;active++) assert(active+turf.arrivals(active)<=12);
+    Night::Mortar mortar;
+    mortar.tick(6,false);
+    mortar.tick(1,true);
+    assert(!mortar.lock());
+    mortar.tick(1,true);
+    assert(mortar.lock() && !mortar.lock());
+    assert(!mortar.tick(1,false) && mortar.tick(.7f,false));
+    assert(!mortar.tick(3,true) && !mortar.lock());
     puts("OVERKILL_RULES_OK");
 }
