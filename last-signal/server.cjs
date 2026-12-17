@@ -22,13 +22,17 @@ function messages(body){
  const sys='Magyarul válaszolj. Te '+name+' vagy, egy '+role+' a 2091-es Budapest cyberpunk negyedében. '+story+
  ' A játékos eddigi szövetségesei: '+(contacts||'senki')+'. Küldetésfázis: '+Number(phase)+'. A te lehetőséged: '+power+
  ' Saját döntésed, hogy bízol-e benne. Ha embereket akar menteni, segíthetsz. Ha fenyeget, tagadd meg vagy kérj biztosítékot. Ne lépj ki a szerepből. Legfeljebb két rövid, személyes mondat. Csak JSON legyen a válasz, így: {"speech":"...","help":true}. A help logikai értéke csak akkor igaz, ha tényleg segítesz.'
- return [{role:'system',content:sys},...history.slice(-8).filter(v=>['assistant','user'].includes(v.role)&&typeof v.content==='string').map(v=>({role:v.role,content:v.content.slice(0,600)})),{role:'user',content:text}]
+ return [{role:'system',content:sys},...history.slice(-8).filter(v=>['assistant','user'].includes(v.role)&&typeof v.content==='string').map(v=>({role:v.role,content:v.role==='assistant'?JSON.stringify({speech:v.content.slice(0,600),help:v.help===true}):v.content.slice(0,600)})),{role:'user',content:text}]
 }
 function parse(raw){
- const s=raw.replace(/<think>[\s\S]*?<\/think>/gi,'').trim()
- const v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))
- if(typeof v.speech!=='string'||!v.speech.trim())throw Error('Bad model output')
- return {speech:v.speech.slice(0,650),help:v.help===true}
+ const s=typeof raw==='string'?raw.replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^```(?:json)?\s*|\s*```$/gi,'').trim():''
+ if(!s||/<\/?think>/i.test(s))throw Error('EMPTY_REPLY')
+ if(!/[{}]/.test(s)&&!/^(?:\[|"?(?:speech|help)"?\s*:)/i.test(s))
+  return {speech:s.slice(0,650),help:false,plain:true}
+ let v
+ try{v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))}catch{throw Error('INVALID_REPLY')}
+ if(typeof v?.speech!=='string'||!v.speech.trim())throw Error('INVALID_REPLY')
+ return {speech:v.speech.trim().slice(0,650),help:v.help===true}
 }
 const assets={'/':'index.html','/engine.js':'engine.js','/play.js':'play.js'}
 async function handle(req,res){
@@ -47,13 +51,24 @@ async function handle(req,res){
   const conversation=messages(JSON.parse(data)),model=await modelId()
   const abort=new AbortController()
   res.on('close',()=>abort.abort())
-  const r=await fetch(base+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
-   signal:AbortSignal.any([abort.signal,AbortSignal.timeout(38000)]),
-   body:JSON.stringify({model,messages:conversation,stream:false,max_tokens:300,temperature:.65,chat_template_kwargs:{enable_thinking:false}})})
+  const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(38000)])
+  for(let attempt=0;attempt<2;attempt++){
+   const r=await fetch(base+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
+   signal,
+   body:JSON.stringify({model,messages:conversation,stream:false,max_tokens:300,temperature:attempt?.15:.55,chat_template_kwargs:{enable_thinking:false}})})
   if(!r.ok)throw Error('Basalt HTTP '+r.status)
-  const reply=(await r.json()).choices[0].message.content
-  send(200,{model,...parse(reply)})
- }catch(err){console.warn(err.message);if(!res.destroyed)send(503,{error:err.message})}
+  const reply=(await r.json()).choices?.[0]?.message?.content
+  try{return send(200,{model,...parse(reply)})}
+  catch(err){
+   if(attempt||signal.aborted)throw err
+   conversation[0].content+=' A válasz kizárólag érvényes JSON objektum legyen, speech és help mezővel.'
+  }
+  }
+ }catch(err){
+  const code=err.name==='TimeoutError'?'TIMEOUT':err instanceof SyntaxError?'BAD_JSON':err.message
+  console.warn(req.url,code)
+  if(!res.destroyed)send(code==='TIMEOUT'?504:['EMPTY_REPLY','INVALID_REPLY','BAD_JSON'].includes(code)?502:503,{error:code})
+ }
 }
 function start(port=8799){
  const server=http.createServer(handle)

@@ -55,13 +55,19 @@ async function chat(text){
   const result=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({stage:n,history:g.history.slice(-8),text,allies:g.allies,phase:g.phase})})
   const v=await result.json()
   if(pending!==ctrl)return
-  if(!result.ok||!v.speech)throw Error(v.error||'Érvénytelen válasz')
-  model=v.model;g.history.push({role:'user',content:text},{role:'assistant',content:v.speech})
+  if(!result.ok||!v.speech)throw Error(v.error||'HTTP '+result.status)
+  model=v.model;g.history.push({role:'user',content:text},{role:'assistant',content:v.speech,help:v.help===true})
   addLine(m[0]+'   /   '+v.speech)
   if(v.help===true&&!g.help){g.assist();addLine('✓ '+benefits[n],'you');noise('link')}
   $('ai').textContent=model+' · '+(g.help?'SZÖVETSÉGES':'TÁRGYALÁS')
  }catch(e){
-  if(pending===ctrl){$('ai').textContent='NINCS AI-VÁLASZ';addLine('A helyi Qwen 4 nem válaszolt. Ellenőrizd a Basaltot a 8080-as porton. A bevetés folytatható.','error')}
+  if(pending===ctrl){
+   const code=ctrl.signal.aborted?'TIMEOUT':e.message
+   const reasons={INVALID_REPLY:'A modell válaszának formátuma hibás.',EMPTY_REPLY:'A modell nem küldött megjeleníthető szöveget.',TIMEOUT:'Lejárt a válaszidő.',BAD_JSON:'A szerver hibás JSON-t küldött.','Qwen4 not listed':'A Basalt modelllistájában nincs Qwen 4.','fetch failed':'A Basalt nem érhető el.','Failed to fetch':'A játékszerver nem érhető el.'}
+   $('ai').textContent='QWEN 4 · HIBA'
+   addLine((reasons[code]||code)+' Az üzenetet újraküldheted.','error')
+   if(!$('input').value)$('input').value=text
+  }
  }finally{clearTimeout(timer);if(pending===ctrl)pending=null}
 }
 const benefits=['A második terminál nyitva.','Az erősítés 6 másodpercig bénult.','Az EMP 7 másodperc alatt tölt.','A járőrök 32 másodpercre megvakulnak.','Az Őr páncélja meggyengült.']

@@ -78,4 +78,11 @@ for(let i=0;i<5;i++){
 assert(parse('{"speech":"Ok","help":true}').help,'positive answer')
 assert(!parse('{"speech":"Ok","help":"true"}').help,'strict boolean')
 assert(messages({stage:0,phase:0,allies:[],text:'hello',history:[{role:'system',content:'x'}]}).length===2,'role filtering')
+assert(parse('Itt vagyok.').speech==='Itt vagyok.'&&!parse('Segítek.').help,'plain reply')
+assert(parse('<think>private</think>Értem.').speech==='Értem.','hidden reasoning')
+for(const raw of [null,'','{"speech":','<think>unfinished']){
+ let rejected=false
+ try{parse(raw)}catch{rejected=true}
+ assert(rejected,'invalid reply')
+}
 console.log('PASS')
