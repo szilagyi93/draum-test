@@ -20,11 +20,11 @@ Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést 
 
 ## VOLT 09
 
-Enter után három hullámban 14 ellenfél érkezik. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden kiiktatás 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
+Enter után öt hullámban 35 ellenfél érkezik. A VOLT 09 mögött találod a CARGO 77 rakodóudvart. A két oldalsó erkélyen át újabb rámpák vezetnek fel a SKYLINE hídra. Az utolsó két ellenfél irányát és távolságát a célkereszt körül látod. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden kiiktatás 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
 
 ## Kezelés
 
-A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket. Gombcseréhez Enter, majd az új gomb. Foglalt gombnál a két művelet helyet cserél. P megszakítja a hozzárendelést. A Backspace visszaállítja az alapvezérlést és az érzékenységet. A beállítások a GameUserSettings.ini fájlba kerülnek. A menü billentyűzettel kezelhető.
+A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket. Gombcseréhez Enter, majd az új gomb. Foglalt gombnál a két művelet helyet cserél. P megszakítja a hozzárendelést. A Backspace visszaállítja az alapvezérlést és az érzékenységet. A beállítások a GameUserSettings.ini fájlba kerülnek. A főmenü és a fegyvertár egérrel is használható. Húzd a csúszkát, vagy kattints egy műveletre, majd nyomd meg a kívánt gombot. Az alapérzékenység 180%. Az első frissítés a korábbi 100%-os beállítást alapértéknek veszi. Más mentett értéket megtart.
 
 | Alapgomb | Funkció |
 | --- | --- |
@@ -43,7 +43,7 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 | Csoport és gomb | Név | Hatás | Tár |
 | --- | --- | --- | --- |
-| A / 1 | Kinetic | Plazmagolyók | 36 |
+| A / 1 | SPLAT-36 | Festékgolyók, három lövésenként színváltás | 36 |
 | A / 2 | Inferno | Lángszóró · utóégés | 90 |
 | A / 3 | Breach | Duplacsövű sörétes | 2 |
 | A / 4 | Prism | Folyamatos lézer | 80 |
@@ -66,8 +66,12 @@ A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket.
 
 A Singularity lövedékével húzd egy helyre az ellenfeleket, majd válts az Arc láncvillámára. A Blackout rövid időre megbénítja a csoportot. A robbanótöltetekkel vigyázz közelről, a hatásuk fedezéken át is érvényesül. Az akna becsapódáskor élesedik, 24 másodperc után magától robban.
 
+A SPLAT-36 sebez és színes nyomot hagy a falakon, tárgyakon és testrészeken. A legrégebbi foltok fokozatosan eltűnnek, ahogy az új találatok átveszik a helyüket. K kikapcsolja a következő véres hatásokat, a festék továbbra is látható.
+
+Az emberi zsoldosok és a páncélosok szabályalapú útkeresést használnak. A lövészek fedezéket keresnek, oldalaznak és a játékos mozgása elé céloznak. A térkép a rombolás után újra ellenőrzi a járható helyeket. A pályára szabott útvonalteszt a szintek közötti kapcsolatokat vizsgálja, a tényleges ütközéseket Unrealben kell ellenőrizni.
+
 ## Ellenőrzés és korlátok
 
 A GitHub Actions önálló C++ teszteket futtat a fegyverek, az égés, a robbanás és a röppálya szabályaira. Ellenőrzi a PowerShell és a Python szintaxisát és a projekt JSON-ját. Az Unreal fordítást, a megjelenítést és a Windows-csomagolást külön kell tesztelni.
 
-Egy klub, kijelölt rombolható tárgyak, programból összeállított geometrikus karakterek és szintetizált hangok. A tartószerkezet fix. Nincs kész EXE a repóban.
+Háromszintes klub és rakodóudvar, kijelölt rombolható tárgyak, programból összeállított geometrikus karakterek és szintetizált hangok. A tartószerkezet fix. Nincs kész EXE a repóban.

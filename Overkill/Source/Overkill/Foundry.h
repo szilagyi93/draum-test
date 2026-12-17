@@ -19,6 +19,10 @@ struct FStreetTarget {
     FVector Pos, Knock=FVector::ZeroVector;
     float Timer=0, Phase=0, Speed=0, Stun=0;
     int Kind=0;
+    bool Human=false;
+    int Skin=0, Burst=0;
+    float Hide=0, Decision=0, SideBias=1, Advance=0;
+    FVector Refuge=FVector::ZeroVector;
     float Limbs[4]={39,33,39,33};
     float Freeze=0, Wound=0;
     TArray<UStaticMeshComponent*> Pieces;
@@ -33,7 +37,7 @@ struct FClubShot {
     float Life, Gravity, Damage;
     int Kind;
     UStaticMeshComponent* Mesh;
-    int Bounces=0;
+    int Bounces=0, Dye=0;
 };
 
 UCLASS()
@@ -62,11 +66,14 @@ public:
     float HP=100, Flash=0, Hurt=0, ComboTime=0, Dash=0, Clock=0, Delay=0, Aim=0, Kick=0;
     int Wave=0, Score=0, Combo=0, Left=0, Broken=0;
     bool Won=false, Gore=true, PauseMenu=false, Started=false;
-    float Lean=0, Sensitivity=1, ZoomSensitivity=.57f, Recoil=0, KillFlash=0;
+    float Lean=0, Sensitivity=1.8f, ZoomSensitivity=.57f, Recoil=0, KillFlash=0;
     bool InvertY=false, Binding=false, Armory=false, LightOn=false;
-    int MenuRow=0;
+    int MenuRow=0, DragRow=-1;
+    bool CursorMode=false, SuppressShot=false;
+    float PointerX=-1, PointerY=-1;
     TArray<FKey> Controls;
 private:
+    friend class AFoundryHud;
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
     void Preferences(bool Write);
     bool HandleMenu(APlayerController* PC);
@@ -76,6 +83,8 @@ private:
     void Sever(FStreetTarget& Bot,int Limb,FVector Force);
     void Detail(FStreetTarget& Bot,int Color);
     void Report(int Slot);
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> DyeMarks;
+    void PaintBurst(const FHitResult& Hit,FVector Flight,int Dye);
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<USceneComponent> Grip;
     UPROPERTY() TObjectPtr<UStaticMesh> Cube;
@@ -99,6 +108,10 @@ private:
     UMaterialInterface* Mat(int32 Color,int32 Style);
     UStaticMeshComponent* Piece(USceneComponent* Parent,FVector P,FVector Size,int32 Color,int32 Style=0,bool Solid=false,FRotator Rot=FRotator::ZeroRotator,bool Round=false);
     void Trim(FVector P,FVector Size,int32 Color,int32 Style=0,FRotator Rot=FRotator::ZeroRotator);
+    Night::District MapGrid;
+    float RouteTime=0;
+    bool Survey=true;
+    void UpdateRoutes(float Dt);
     void Build();
     void Equip();
     void SpawnWave();

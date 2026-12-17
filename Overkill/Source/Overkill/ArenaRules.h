@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace Night
 {
@@ -89,5 +90,87 @@ struct Heat
 };
 inline float Fall(float velocity,float gravity,float dt) { return velocity*dt-gravity*dt*dt*.5f; }
 inline float Blast(float cm) { return 185.f*std::clamp(1-cm/560.f,0.f,1.f); }
-inline int WaveSize(int wave) { return wave==3?5:3+wave; }
+
+// Centimetres. Each lane includes both ends of a ramp and the floor beneath it.
+struct District {
+    static constexpr int width=84, depth=29, plane=width*depth, cells=3*plane;
+    static constexpr int missing=-2000;
+    struct Tile { int z=missing, distance=-1, next=-1; bool occupied=false; };
+    std::vector<Tile> tiles=std::vector<Tile>(cells);
+    std::vector<int> queue=std::vector<int>(cells);
+    static int x(int i){ return (i%width-19)*100; }
+    static int y(int i){ return ((i%plane)/width-14)*100; }
+    static int ground(int a,int b,int tier){
+        int side=std::abs(b);
+        if(tier==0){
+            if(side>=1000 && side<=1400 && a>=-1700 && a<-1000) return missing;
+            return 0;
+        }
+        if(tier==1){
+            if(side>=1000 && side<=1300 && a>=-1600 && a<=-600) return (a+1600)*2/5;
+            if((side>=900 && a>=-500 && a<=3100) || (a>=1600 && a<=1900)) return 400;
+            return missing;
+        }
+        if(side>=1000 && side<=1300 && a>=3100 && a<4300) return 400+(a-3100)/3;
+        if(a>=4300 && a<=6300 && (side>=900 || a>=5700)) return 800;
+        return missing;
+    }
+    District(){
+        for(int i=0;i<cells;i++) tiles[i].z=ground(x(i),y(i),i/plane);
+    }
+    int nearest(float px,float py,float pz,bool reachable=false) const {
+        int result=-1;
+        float best=1.e10f;
+        int cx=std::clamp(int(std::round(px/100))+19,0,width-1);
+        int cy=std::clamp(int(std::round(py/100))+14,0,depth-1);
+        for(int j=std::max(0,cy-4);j<=std::min(depth-1,cy+4);j++)
+        for(int k=std::max(0,cx-4);k<=std::min(width-1,cx+4);k++)
+        for(int i=j*width+k;i<cells;i+=plane){
+            const auto& t=tiles[i];
+            if(t.z==missing || t.occupied || (reachable && t.distance<0)) continue;
+            float dx=x(i)-px,dy=y(i)-py,dz=t.z-pz;
+            float cost=dx*dx+dy*dy+dz*dz*2;
+            if(cost<best){ best=cost; result=i; }
+        }
+        return result;
+    }
+    void route(int goal){
+        for(auto& t:tiles){ t.distance=-1; t.next=-1; }
+        if(goal<0 || goal>=cells || tiles[goal].occupied || tiles[goal].z==missing) return;
+        int head=0,tail=0;
+        queue[tail++]=goal;
+        tiles[goal].distance=0;
+        while(head<tail){
+            int i=queue[head++];
+            for(int step:{-1,1,-width,width}){
+                int column=i%plane+step;
+                if(column<0 || column>=plane || std::abs(x(i)-x(column))>100) continue;
+                for(int n=column;n<cells;n+=plane){
+                    auto& t=tiles[n];
+                    if(t.occupied || t.distance>=0 || std::abs(t.z-tiles[i].z)>50) continue;
+                    t.distance=tiles[i].distance+1; t.next=i;
+                    queue[tail++]=n;
+                }
+            }
+        }
+    }
+};
+inline constexpr int Waves=5;
+inline int WaveSize(int wave) { return 4+wave; }
+inline int Pigment(int remaining){
+    constexpr int dyes[]={0x1BFCF1,0xFF218D,0xCCFF15,0xFF8F12};
+    return dyes[(remaining/3)%4];
+}
+inline int MenuHit(float x,float y){
+    int column=x>=.51f && x<.89f?1:x>=.10f && x<.48f?0:-1;
+    if(column<0 || y<.173f || y>=.823f) return -1;
+    return column*10+int((y-.173f)/.065f);
+}
+inline float Slider(int row,float x){
+    float t=std::clamp((x-.30f)/.16f,0.f,1.f);
+    return std::round((.1f+t*(row?1.4f:3.9f))*100.f)/100.f;
+}
+inline float InitialSensitivity(float saved,bool migrated){
+    return !migrated && std::abs(saved-1.f)<.001f?1.8f:std::clamp(saved,.1f,4.f);
+}
 }

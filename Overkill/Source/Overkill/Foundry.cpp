@@ -31,11 +31,11 @@ IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Overkill, "Overkill");
 namespace {
 using V=FVector;
 constexpr int Aqua=0x16EBEB, Rose=0xFF174E, Amber=0xFF8A16, Lilac=0xAC47FF;
-constexpr int Steel=0x34354C, Ink=0x16162A, Silver=0x9CA8B9, Wine=0x830F23;
+constexpr int Steel=0x34354C, Ink=0x16162A, Silver=0x9CA8B9, Wine=0xA1071B;
 FColor ClubRGB(int C) { return FColor((C>>16)&255,(C>>8)&255,C&255); }
 FLinearColor Tint(int C) { return FLinearColor::FromSRGBColor(ClubRGB(C)); }
-const TCHAR* Names[]={TEXT("KINETIC"),TEXT("INFERNO"),TEXT("BREACH"),TEXT("PRISM"),TEXT("FRAG"),TEXT("HAILSTORM"),TEXT("TRIPWIRE"),TEXT("LONGBOW"),TEXT("ARC"),TEXT("FROST"),TEXT("REAPER"),TEXT("WASP"),TEXT("BLACKOUT"),TEXT("SINGULARITY"),TEXT("RAZOR"),TEXT("NEEDLE"),TEXT("CYCLONE"),TEXT("HELLFIRE"),TEXT("TRIDENT"),TEXT("JUDGEMENT")};
-const TCHAR* Descriptions[]={TEXT("Plazmagolyók"),TEXT("Lángszóró · utóégés"),TEXT("Duplacsövű sörétes"),TEXT("Folyamatos lézer"),TEXT("Pattanó kézigránát"),TEXT("Aknavető · magas ív"),TEXT("Tapadó közelségi akna"),TEXT("Átütő sínágyú"),TEXT("Láncvillám"),TEXT("Fagyasztó sorozat"),TEXT("Életerőt szív"),TEXT("Célkövető rakéta"),TEXT("EMP · területi bénítás"),TEXT("Gravitációs behúzás"),TEXT("Pattogó korong"),TEXT("Precíziós fejlövés"),TEXT("Hatcsövű gépágyú"),TEXT("Gyújtósörét"),TEXT("Háromágú sortűz"),TEXT("Nehéz robbanótöltet")};
+const TCHAR* Names[]={TEXT("SPLAT-36"),TEXT("INFERNO"),TEXT("BREACH"),TEXT("PRISM"),TEXT("FRAG"),TEXT("HAILSTORM"),TEXT("TRIPWIRE"),TEXT("LONGBOW"),TEXT("ARC"),TEXT("FROST"),TEXT("REAPER"),TEXT("WASP"),TEXT("BLACKOUT"),TEXT("SINGULARITY"),TEXT("RAZOR"),TEXT("NEEDLE"),TEXT("CYCLONE"),TEXT("HELLFIRE"),TEXT("TRIDENT"),TEXT("JUDGEMENT")};
+const TCHAR* Descriptions[]={TEXT("Festékgolyó"),TEXT("Lángszóró · utóégés"),TEXT("Duplacsövű sörétes"),TEXT("Folyamatos lézer"),TEXT("Pattanó kézigránát"),TEXT("Aknavető · magas ív"),TEXT("Tapadó közelségi akna"),TEXT("Átütő sínágyú"),TEXT("Láncvillám"),TEXT("Fagyasztó sorozat"),TEXT("Életerőt szív"),TEXT("Célkövető rakéta"),TEXT("EMP · területi bénítás"),TEXT("Gravitációs behúzás"),TEXT("Pattogó korong"),TEXT("Precíziós fejlövés"),TEXT("Hatcsövű gépágyú"),TEXT("Gyújtósörét"),TEXT("Háromágú sortűz"),TEXT("Nehéz robbanótöltet")};
 enum { Hostile=Night::Count, Fleck, RayFX, Armed, Drop };
 enum { ForwardKey, BackKey, LeftKey, RightKey, RunKey, JumpKey, DashKey, FireKey, AimKey, ReloadKey, LightKey, BankKey, PrevKey, NextKey, LeanLeftKey, LeanRightKey, BindCount };
 const TCHAR* Labels[]={TEXT("Előre"),TEXT("Hátra"),TEXT("Balra"),TEXT("Jobbra"),TEXT("Futás"),TEXT("Ugrás"),TEXT("Kitérés"),TEXT("Tüzelés"),TEXT("Célzás"),TEXT("Újratöltés"),TEXT("Lámpa"),TEXT("Fegyvercsoport"),TEXT("Előző fegyver"),TEXT("Következő fegyver"),TEXT("Balra kihajol"),TEXT("Jobbra kihajol")};
@@ -171,10 +171,10 @@ void AFoundryRunner::Build(){
     for(int Y=-15;Y<=15;Y++) Trim(V(0,Y*100,1),V(4100,1.6,1),Steel);
     for(int S:{-1,1}){
         int C=S<0?Rose:Aqua;
-        Block(V(S*2070,0,560),V(60,3200,1180),Ink);
+        if(S<0) Block(V(-2070,0,560),V(60,3200,1180),Ink);
         Block(V(0,S*1570,560),V(4200,60,1180),Steel);
         // Long ramps run up to both side balconies. Keep a clear lane beside them.
-        Block(V(-1100,S*1180,191),V(1167,410,36),Steel,FRotator(21.3f,0,0));
+        Block(V(-1100,S*1170,181),V(1080,490,36),Steel,FRotator(21.8f,0,0));
         Block(V(620,S*1180,382),V(2360,720,36),0x32304A);
         Trim(V(620,S*819,384),V(2360,8,13),C,2);
         for(int J=0;J<10;J++){
@@ -219,6 +219,63 @@ void AFoundryRunner::Build(){
             for(int Z:{70,200}) Piece(R,V(1411,S*(315+J*116),Z),V(10,94,94),Steel,1,false,FRotator::ZeroRotator,true);
         }
     }
+    // Freight exchange, connected to the dance floor and both VIP balconies.
+    Block(V(4300,0,-25),V(4400,3200,50),0x212B40);
+    Block(V(6540,0,850),V(80,3200,1800),Ink);
+    Block(V(6000,0,780),V(700,1740,40),0x393859);
+    Trim(V(5647,0,782),V(7,1740,13),Amber,3);
+    Sign(V(5638,0,711),TEXT("03    //    SKYLINE"),0xFFCE55,110);
+    Sign(V(6490,0,315),TEXT("CARGO     77"),0x77EFFF,175);
+    Sign(V(6490,0,1310),TEXT("N I G H T F A L L"),0xFF4280,140);
+    for(int S:{-1,1}){
+        int C=S<0?Amber:Aqua;
+        Block(V(4300,S*1570,640),V(4400,60,1300),Ink);
+        Block(V(2450,S*1180,380),V(1300,720,40),Steel);
+        Block(V(3700,S*1150,581),V(1270,540,36),Steel,FRotator(18.435f,0,0));
+        Block(V(5325,S*1180,780),V(2050,720,40),0x393859);
+        Trim(V(2450,S*818,389),V(1300,7,10),C,2);
+        Trim(V(3700,S*879,598),V(1270,9,10),C,2,FRotator(18.435f,0,0));
+        Trim(V(5325,S*818,789),V(2050,7,10),C,2);
+        for(int I=0;I<12;I++) Trim(V(3150+100*I,S*1150,421+I*33.333),V(7,510,4),C,2);
+        for(int X:{2400,3050,4400,5350,6160}){
+            int Z=X<4000?400:800;
+            Block(V(X,S*847,Z*.5),V(80,72,Z),Steel);
+            Trim(V(X-42,S*847,Z*.5),V(6,23,Z-36),C,2);
+            Light(V(X,S*610,Z+265),C,15200,1140);
+            Light(V(X,S*750,207),0xFFD8B4,7100,850);
+        }
+        for(int J=0;J<10;J++){
+            double X=2280+J*435;
+            Trim(V(X,S*1530,550),V(110,25,1100),Steel);
+            Trim(V(X,S*1514,540),V(13,10,1060),C,2);
+            double H=2500+(J*719)%2900;
+            Trim(V(X,S*2130,H*.5),V(418,930,H),0x181A34);
+            for(int K=0;K<10;K++) for(int L=-1;L<=1;L++){
+                if((J+K*7+L)%4) Trim(V(X+L*111,S*1661,1390+K*103),V(78,12,23),(J+K)%3?C:Lilac,2);
+            }
+        }
+        for(int J=0;J<4;J++){
+            int X=2630+J*804+(S>0?220:0);
+            int Y=S*(J%2?480:290);
+            // Solid cargo bays provide persistent cover, side panels can be shot away.
+            Block(V(X,Y,99),V(248,168,198),J%2?0x5C2941:0x244A5D);
+            Trim(V(X,Y,201),V(248,168,5),C,2);
+            for(int K=-2;K<=2;K++) Trim(V(X+K*44,Y-S*86,99),V(8,6,180),Steel);
+            Panel(V(X+185,Y,64),V(72,72,128),Amber,true);
+            Panel(V(X-190,Y,58),V(119,134,116),0x394765);
+        }
+        for(int X:{2450,4710,5350}){
+            int Z=X<3000?400:800;
+            Panel(V(X,S*944,Z+69),V(190,116,138),0x354158);
+            Trim(V(X,S*1150,Z+1),V(15,230,2),C,2);
+        }
+        for(int X=2200;X<6500;X+=200)
+            Trim(V(X,88*S,1),V(110,7,2),Amber,2);
+        for(int J=0;J<8;J++)
+            Trim(V(6488,S*(340+J*132),830),V(6,21,1450),J%2?C:Lilac,2);
+    }
+    Light(V(6020,0,1130),Lilac,18000,1220);
+    Light(V(6000,0,570),Rose,16200,1100);
     Block(V(1730,0,382),V(460,1650,36),Ink);
     Trim(V(1497,0,387),V(5,1650,10),Rose,3);
     Sign(V(1490,0,550),TEXT("V O L T   /   0 9"),0xFFE9E9,133);
@@ -259,6 +316,10 @@ void AFoundryRunner::Equip(){
         if(I==1) Add(V(44,S*7,-1),V(30,4,10),Amber,1);
     }
     for(int K=0;K<7;K++) Add(V(19+K*3,0,6),V(1.7,10,1.3),Ink);
+    if(I==Night::Kinetic){
+        ViewParts.Add(Piece(Grip,V(29,-12,4),V(25,11,14),Aqua,2,false,FRotator::ZeroRotator,true));
+        Add(V(27,-8,2),V(13,9,7),Ink);
+    }
     if(!Double){
         Add(V(59,0,0),V(34,8,8),Ink);
         for(int K=0;K<5;K++) Add(V(49+K*5,0,0),V(2,10,10),I==1?Amber:Steel,I==1?2:1);
@@ -342,9 +403,9 @@ void AFoundryRunner::Sparks(V Pos,int32 Color,int Count){
 void AFoundryRunner::Scorch(V P,bool Red){
     FHitResult H;
     if(!GetWorld()->LineTraceSingleByChannel(H,P+V(0,0,6),P-V(0,0,480),ECC_Visibility,FCollisionQueryParams(NAME_None,false,this))) return;
-    auto* Mark=Piece(Stage->GetRootComponent(),H.ImpactPoint+V(0,0,2),V(95,65,2),Red?Wine:Ink,1,false,FRotator(0,Dice.FRand()*180,0),true);
+    auto* Mark=Piece(Stage->GetRootComponent(),H.ImpactPoint+V(0,0,2),V(Red?134:95,Red?103:65,2),Red?Wine:Ink,1,false,FRotator(0,Dice.FRand()*180,0),true);
     Marks.Add(Mark);
-    while(Marks.Num()>96){Marks[0]->DestroyComponent();Marks.RemoveAt(0);}
+    while(Marks.Num()>180){Marks[0]->DestroyComponent();Marks.RemoveAt(0);}
 }
 void AFoundryRunner::Detail(FStreetTarget& Bot,int Color){
     // Armour remains attached when the parent goes into physics simulation.
@@ -354,6 +415,39 @@ void AFoundryRunner::Detail(FStreetTarget& Bot,int Color){
         auto* Deco=Piece(Stage->GetRootComponent(),Bot.Pos+Offset*K,D*K,C,Style,false,FRotator(Pitch,0,0),Round);
         Deco->AttachToComponent(Base,FAttachmentTransformRules::KeepWorldTransform);
     };
+    if(Bot.Human){
+        // Adult street mercenaries: open faces, shaved sides, field jackets, harnesses.
+        int Hair=Bot.Skin==0xD39168?0xBD653F:0x251A22;
+        Plate(1,V(-4,0,11),V(34,34,23),Hair,0,true);
+        Plate(1,V(-2,0,18),V(31,13,16),Bot.Kind?Hair:Color,0,true,-9);
+        Plate(1,V(6,0,-10),V(22,25,18),Bot.Skin,0,true);
+        Plate(1,V(16,0,-1),V(7,5,9),Bot.Skin,0,true,15);
+        Plate(1,V(16,0,-9),V(3,12,2),0x6E3336,0,true);
+        Plate(1,V(8,0,-15),V(17,21,10),Hair,0,true);
+        Plate(0,V(0,0,33),V(23,23,24),Bot.Skin,0,true);
+        Plate(0,V(-11,0,25),V(34,55,26),Ink,0,true);
+        Plate(0,V(20,0,-2),V(3,3,54),Silver);
+        for(int S:{-1,1}){
+            int J=S<0?4:10;
+            Plate(1,V(0,16*S,0),V(8,5,11),Bot.Skin,0,true);
+            Plate(1,V(14,7*S,3),V(4,8,3),0xEADFD3,0,true);
+            Plate(1,V(16,7*S,3),V(2,3,3),S<0?Ink:Aqua,S<0?0:2,true);
+            Plate(1,V(14,7*S,6),V(4,10,2),Hair);
+            Plate(0,V(16,S*16,9),V(6,7,40),Ink);
+            Plate(0,V(19,S*15,14),V(4,8,4),Color,2);
+            Plate(3,V(18,S*17,1),V(10,14,16),0x403537);
+            Plate(J,V(4,S*10,3),V(16,6,24),0x434758);
+            Plate(J+1,V(9,0,13),V(14,17,17),Ink,0,true);
+            Plate(J+2,V(12,0,1),V(17,23,12),Steel,0,true);
+            Plate(J+3,V(0,S*10,3),V(21,5,8),Color,2);
+            Plate(J+4,V(14,0,0),V(11,21,20),Ink);
+            Plate(J+4,V(22,0,0),V(17,15,16),Bot.Skin,0,true);
+            if(!Bot.Kind) Plate(J+4,V(42,0,4),V(33,3,7),Silver,1,false,10);
+        }
+        Plate(17,V(22,0,0),V(31,7,7),Ink);
+        Plate(17,V(3,0,8),V(18,6,4),Color,2);
+        return;
+    }
     Plate(1,V(-3,0,9),V(39,42,32),Ink,1,true);
     Plate(1,V(15,0,-8),V(15,23,17),Steel,0,true);
     Plate(0,V(0,0,32),V(36,43,14),Ink,0,true);
@@ -385,10 +479,10 @@ void AFoundryRunner::Detail(FStreetTarget& Bot,int Color){
 }
 void AFoundryRunner::Spray(V At,V Direction,int Amount){
     if(!Gore) return;
-    for(int I=0;I<Amount && Shots.Num()<260;I++){
+    for(int I=0;I<Amount && Shots.Num()<340;I++){
         V Flow=Direction.GetSafeNormal()*Dice.FRandRange(120.f,560.f)+Dice.VRand()*390+V(0,0,210);
-        double Size=Dice.FRandRange(2.f,8.f);
-        auto* Dot=Piece(Stage->GetRootComponent(),At,V(Size*1.9,Size,Size),I%3?Wine:0xED102A,1,false,Flow.Rotation(),true);
+        double Size=Dice.FRandRange(3.f,10.f);
+        auto* Dot=Piece(Stage->GetRootComponent(),At,V(Size*2.35,Size,Size),I%3?Wine:0xED102A,1,false,Flow.Rotation(),true);
         Shots.Add({At,Flow,.93f,1490.f,0.f,Drop,Dot});
     }
 }
@@ -405,19 +499,38 @@ void AFoundryRunner::Sever(FStreetTarget& Bot,int Limb,V Force){
             Part->DestroyComponent();
         }
     }
-    Bot.Wound=1.6f;
+    Bot.Wound=2.8f;
+    Spray(Bot.Pos+V(0,0,Limb%2?119:71),Force,25);
 }
 void AFoundryRunner::SpawnWave(){
     ++Wave;
+    Enemies.Reset();
+    RouteTime=0;
     Left=Night::WaveSize(Wave);
     for(int I=0;I<Left;I++){
         auto& B=Enemies.AddDefaulted_GetRef();
-        B.Kind=(Wave==3 && I==0)?2:((I+Wave)%2);
+        B.Kind=(Wave>=3 && I==0)?2:((I+Wave)%2);
+        B.Human=B.Kind!=2 && (I+Wave)%3!=0;
+        const int Tones[]={0xBA7252,0xF5AE80,0x80472F,0xD39168};
+        B.Skin=Tones[(I+Wave)%4];
+        B.SideBias=I%2?1.f:-1.f;
+        B.Decision=1.f+I*.44f;
         B.State.life=B.Kind==2?465:B.Kind==1?95:70;
         B.Phase=I*1.41f;
-        B.Pos=V(1080-(I/2)*310,(I%2?1:-1)*(150+I*38),4);
-        if(I==3) B.Pos=V(710,1120,404);
-        B.Speed=B.Kind==0?355:B.Kind==1?150:225;
+        const V SpawnPoints[]={
+            V(1080,-150,4),V(1030,165,4),V(520,-200,4),V(710,1120,404),V(890,-1120,404),
+            V(2820,1110,404),V(3350,-215,4),V(4650,1190,804),V(5080,-1200,804),
+            V(5990,0,804),V(4200,80,4),V(6150,-340,4),V(2140,-1190,404),
+            V(-1330,-200,4),V(-1430,380,4),V(5550,1190,804)};
+        int Pick=(I+(Wave-1)*3)%16;
+        for(int J=0;J<16;J++){
+            V Candidate=SpawnPoints[(Pick+J)%16];
+            if(V::Dist(Candidate,GetActorLocation())<750) continue;
+            bool Used=false;
+            for(const auto& Other:Enemies) if(&Other!=&B && V::Dist(Candidate,Other.Pos)<150) Used=true;
+            if(!Used){ B.Pos=Candidate; break; }
+        }
+        B.Speed=B.Kind==0?425:B.Kind==1?277:250;
         B.Timer=.7f+I*.38f;
         int C=B.Kind==2?Amber:B.Kind==1?Lilac:Rose;
         auto Body=[&](V Size,int Col,int Style=0,bool Rounded=false){
@@ -427,6 +540,25 @@ void AFoundryRunner::SpawnWave(){
             P->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
             B.Pieces.Add(P);
         };
+        if(B.Human){
+            int Jacket=B.Kind?0x713544:0x265754;
+            Body(V(41,57,66),Jacket,0,true);
+            Body(V(32,32,40),B.Skin,0,true);
+            Body(V(3,5,3),C,2);
+            Body(V(38,44,21),Ink);
+            for(int J=0;J<2;J++){
+                Body(V(26,25,53),0x292438,0,true);
+                Body(V(23,21,48),0x393446,0,true);
+                Body(V(36,21,15),Ink,0,true);
+                Body(V(25,26,45),Jacket,0,true);
+                Body(V(40,18,19),B.Skin,0,true);
+                Body(V(27,25,21),Jacket,0,true);
+            }
+            Body(V(7,11,7),Silver);
+            Body(B.Kind?V(51,11,12):V(12,6,6),Steel);
+            Detail(B,C);
+            continue;
+        }
         Body(V(38,57,65),B.Kind==2?0x834421:Steel);
         Body(V(35,36,43),Silver,1,true);
         Body(V(10,36,9),C,3);
@@ -448,7 +580,7 @@ void AFoundryRunner::SpawnWave(){
 void AFoundryRunner::Kill(FStreetTarget& Bot,V Force){
     --Left;
     KillFlash=.36f;
-    Spray(Bot.Pos+V(0,0,121),Force,42);
+    Spray(Bot.Pos+V(0,0,121),Force,74);
     if(Gore) for(int I=0;I<4;I++) Scorch(Bot.Pos+V(Dice.FRandRange(-83.f,83.f),Dice.FRandRange(-83.f,83.f),53),true);
     Combo=ComboTime>0?Combo+1:1;
     Score+=100*Combo;
@@ -467,7 +599,7 @@ void AFoundryRunner::Kill(FStreetTarget& Bot,V Force){
     Sparks(Bot.Pos+V(0,0,96),Gore?Wine:Rose,28);
     Scorch(Bot.Pos+V(0,0,45),Gore);
     Tone(76,.44f,.56f,.62f);
-    if(!Left){ Delay=3.5f; Won=Wave==3 && HP>0; }
+    if(!Left){ Delay=3.5f; Won=Wave==Night::Waves && HP>0; }
 }
 void AFoundryRunner::HurtPlayer(float Damage){
     if(HP<=0 || Dash>1.55f || Won) return;
@@ -475,13 +607,32 @@ void AFoundryRunner::HurtPlayer(float Damage){
     Hurt=.35f;
     Tone(68,.27f,.6f,.37f);
 }
+void AFoundryRunner::UpdateRoutes(float Dt){
+    RouteTime-=Dt;
+    if(RouteTime>0) return;
+    RouteTime=.32f;
+    if(Survey){
+        Survey=false;
+        FCollisionQueryParams Probe(NAME_None,false,this);
+        for(int I=0;I<Night::District::cells;I++){
+            auto& Tile=MapGrid.tiles[I];
+            if(Tile.z==Night::District::missing) continue;
+            Tile.occupied=GetWorld()->OverlapBlockingTestByChannel(
+                V(MapGrid.x(I),MapGrid.y(I),Tile.z+113),FQuat::Identity,ECC_Pawn,
+                FCollisionShape::MakeBox(V(38,38,86)),Probe);
+        }
+    }
+    V Feet=GetActorLocation()-V(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    MapGrid.route(MapGrid.nearest(Feet.X,Feet.Y,Feet.Z));
+}
 void AFoundryRunner::StepEnemies(float Dt){
+    if(Left>0) UpdateRoutes(Dt);
     for(auto& B:Enemies){
         if(B.State.life<=0) continue;
         if(B.State.Step(Dt)){ Kill(B,V(0,0,220)); continue; }
         if(B.State.burn>0 && Dice.FRand()<Dt*13) Sparks(B.Pos+V(0,0,120),Amber,4);
         B.Wound-=Dt;
-        if(B.Wound>0 && Dice.FRand()<Dt*16) Spray(B.Pos+V(0,0,101),V::UpVector,2);
+        if(B.Wound>0 && Dice.FRand()<Dt*22) Spray(B.Pos+V(0,0,101),V::UpVector,2);
         B.Freeze-=Dt;
         if(B.Freeze>0) continue;
         B.Timer-=Dt;
@@ -497,17 +648,76 @@ void AFoundryRunner::StepEnemies(float Dt){
         bool Blocked=GetWorld()->LineTraceSingleByChannel(Cover,Eye,Eyes->GetComponentLocation(),ECC_Visibility,Q);
         bool Rush=B.Kind==0 || !B.Pieces[17];
         int LostLegs=int(!B.Pieces[4])+int(!B.Pieces[10]);
-        bool Moving=Dist>(Rush?103:660) || Blocked;
-        V Move=Moving?Dir:Side*FMath::Sin(Clock*1.7f+B.Phase)*.55;
-        if(Blocked && Cover.Distance<150) Move=Side*(B.Phase>3?1:-1);
-        if(B.Stun>0) Move=V::ZeroVector;
-        // A separate short sweep keeps rushing guards outside solid cover.
-        V Offset=(Move*(B.Speed*(1-.41*LostLegs))+B.Knock)*Dt;
-        FHitResult H;
+        B.Decision-=Dt;
+        B.Hide-=Dt;
+        B.Advance-=Dt;
+        bool OnLevel=FMath::Abs(To.Z-90)<125;
+        bool Retreat=B.State.life<45 && !Rush;
         auto* World=GetWorld();
-        if(!World->SweepSingleByChannel(H,Eye-V(0,0,65),Eye-V(0,0,65)+Offset,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(31),Q)) B.Pos+=Offset;
+        FCollisionQueryParams Probe(NAME_None,false,this);
+        auto ClearLane=[&](V Goal){
+            FHitResult Test;
+            V Start=B.Pos+V(0,0,99);
+            return !World->SweepSingleByChannel(Test,Start,Goal+V(0,0,99),FQuat::Identity,
+                ECC_Pawn,FCollisionShape::MakeSphere(35),Probe);
+        };
+        // Seek a nearby position with a clear approach and broken enemy sightline.
+        if(B.Decision<=0 && !Rush && !Blocked && OnLevel && Dist<1850){
+            B.Decision=Retreat?3.f:4.7f;
+            B.SideBias*=-1;
+            for(int Sign:{1,-1}){
+                if(B.Hide>0) break;
+                for(int Range:{240,420,610}){
+                    V Place=B.Pos+Side*(Sign*B.SideBias*Range)+Dir*(Retreat?-145:120);
+                    int Cell=MapGrid.nearest(Place.X,Place.Y,Place.Z,true);
+                    if(Cell<0 || FMath::Abs(MapGrid.tiles[Cell].z-B.Pos.Z)>65) continue;
+                    Place=V(MapGrid.x(Cell),MapGrid.y(Cell),MapGrid.tiles[Cell].z+3);
+                    if(V::Dist2D(Place,B.Pos)<110 || !ClearLane(Place)) continue;
+                    FHitResult Barrier;
+                    if(World->LineTraceSingleByChannel(Barrier,Place+V(0,0,134),Eyes->GetComponentLocation(),ECC_Pawn,Probe)){
+                        B.Refuge=Place; B.Hide=float(V::Dist2D(Place,B.Pos)/B.Speed)+(Retreat?1.3f:.55f); break;
+                    }
+                }
+            }
+        }
+        bool Pathing=Blocked || !OnLevel || B.Advance>0 || (B.Pos.Z>300 && Dist>900);
+        V Move=Dir;
+        if(B.Hide>0 && !Rush){
+            Move=V::Dist2D(B.Refuge,B.Pos)>39?(B.Refuge-B.Pos).GetSafeNormal2D():V::ZeroVector;
+        }else if(Pathing){
+            int Cell=MapGrid.nearest(B.Pos.X,B.Pos.Y,B.Pos.Z,true);
+            if(Cell>=0){
+                int N=MapGrid.tiles[Cell].next;
+                if(N>=0){
+                    V StepTo(MapGrid.x(N),MapGrid.y(N),MapGrid.tiles[N].z);
+                    Move=(StepTo-B.Pos).GetSafeNormal2D();
+                }
+            }
+        }else if(Rush){
+            if(Dist<100) Move=V::ZeroVector;
+            else if(Dist>390) Move=(Dir+Side*B.SideBias*.33).GetSafeNormal2D();
+        }else{
+            double Range=Retreat?1120:B.Kind==2?540:830;
+            Move=(Side*B.SideBias*.70+Dir*FMath::Clamp((Dist-Range)/320.,-1.,1.)).GetSafeNormal2D();
+        }
+        if(!Pathing && B.Hide<=0){
+            for(const auto& Mate:Enemies){
+                if(&Mate==&B || Mate.State.life<=0 || V::Dist(B.Pos,Mate.Pos)>128) continue;
+                Move+=(B.Pos-Mate.Pos).GetSafeNormal2D()*.8;
+            }
+        }
+        if(B.Stun>0) Move=V::ZeroVector;
+        bool Moving=!Move.IsNearlyZero();
+        V Offset=(Move.GetClampedToMaxSize(1)*(B.Speed*(1-.41*LostLegs))+B.Knock)*Dt;
+        FHitResult H;
+        if(ClearLane(B.Pos+Offset)) B.Pos+=Offset;
+        else{
+            B.Advance=.9f;
+            if(ClearLane(B.Pos+V(Offset.X,0,0))) B.Pos.X+=Offset.X;
+            if(ClearLane(B.Pos+V(0,Offset.Y,0))) B.Pos.Y+=Offset.Y;
+        }
         B.Knock*=FMath::Max(0.f,1-7*Dt);
-        if(World->LineTraceSingleByChannel(H,B.Pos+V(0,0,43),B.Pos-V(0,0,700),ECC_Visibility,Q))
+        if(World->LineTraceSingleByChannel(H,B.Pos+V(0,0,43),B.Pos-V(0,0,1200),ECC_Pawn,Probe))
             B.Pos.Z=FMath::Max(B.Pos.Z-800*Dt,H.ImpactPoint.Z+3);
         float Scale=B.Kind==2?1.32f:1.f;
         float Sink=LostLegs*25.f;
@@ -523,7 +733,7 @@ void AFoundryRunner::StepEnemies(float Dt){
                 P->SetWorldLocationAndRotation(B.Pos+(Dir*X+Side*Y+V(0,0,Z))*Scale,Rot);
             }
         };
-        Pose(0,0,0,113);Pose(1,3,0,165);Pose(2,20,0,166);Pose(3,0,0,84);
+        Pose(0,0,0,113);Pose(1,3,0,165);Pose(2,B.Human?15:20,B.Human?11:0,166);Pose(3,0,0,84);
         for(int S:{-1,1}){
             int J=S<0?4:10;
             Pose(J,S*Stride*.34,S*16,63,-S*Stride);
@@ -533,22 +743,33 @@ void AFoundryRunner::StepEnemies(float Dt){
             Pose(J+4,23+S*Swing*.6,S*34,107,S*Swing);
             Pose(J+5,0,S*39,142);
         }
-        Pose(16,21,0,124); Pose(17,45,29,111);
+        Pose(16,21,B.Human?-11:0,124); Pose(17,45,29,111);
         if(!Blocked && B.Timer<=0 && B.Stun<=0){
             if(Rush){
                 if(Dist<137 && FMath::Abs(To.Z)<180){ HurtPlayer(12); B.Timer=.95f; }
             }else{
                 V M=B.Pos+V(0,0,115)+Dir*74;
-                V Vel=(Eyes->GetComponentLocation()-M).GetSafeNormal()*(B.Kind==2?1660:1250);
+                double Speed=B.Kind==2?1730:1430;
+                V Lead=GetVelocity()*FMath::Clamp(Dist/Speed,0.,.48)*.58;
+                V AimPoint=Eyes->GetComponentLocation()+Lead+Dice.VRand()*25;
+                FHitResult MuzzleBlock;
+                if(World->LineTraceSingleByChannel(MuzzleBlock,B.Pos+V(0,0,115),M,ECC_Pawn,Probe)){
+                    B.Advance=.8f; B.Timer=.2f; continue;
+                }
+                V Vel=(AimPoint-M).GetSafeNormal()*Speed;
                 auto* Orb=Piece(Stage->GetRootComponent(),M,V(23),Rose,3,false,FRotator::ZeroRotator,true);
                 Shots.Add({M,Vel,3,0,B.Kind==2?10.f:7.f,Hostile,Orb});
-                B.Timer=B.Kind==2?.44f:1.55f;
+                B.Burst++;
+                if(B.Burst>=(B.Kind==2?4:2)){
+                    B.Burst=0; B.Timer=B.Kind==2?1.12f:1.85f;
+                }else B.Timer=.18f;
             }
         }
     }
 }
 
 void AFoundryRunner::Smash(FClubProp& Item,V Force){
+    Survey=true;
     V P=Item.Part->GetComponentLocation();
     Item.State.life=0;
     Broken++;
@@ -558,9 +779,52 @@ void AFoundryRunner::Smash(FClubProp& Item,V Force){
     Sparks(P,Item.Fuel?Amber:Aqua,Item.Fuel?35:6);
     if(Item.Fuel) Tanks.Add(P);
 }
+void AFoundryRunner::PaintBurst(const FHitResult& Hit,V Flight,int Dye){
+    auto* Surface=Hit.GetComponent();
+    if(!Surface) return;
+    V N=Hit.ImpactNormal.GetSafeNormal();
+    V Tangent=V::VectorPlaneProject(Flight,N).GetSafeNormal();
+    if(Tangent.IsNearlyZero()) Tangent=N.Rotation().RotateVector(V::RightVector);
+    V Across=V::CrossProduct(N,Tangent);
+    double Slant=1-FMath::Abs(V::DotProduct(Flight.GetSafeNormal(),N));
+    bool BodyHit=Surface->GetCollisionEnabled()==ECollisionEnabled::QueryOnly;
+    double R=BodyHit?7.5:15.;
+    V Origin=Hit.ImpactPoint+N*(BodyHit?2.4:1.6);
+    auto Dab=[&](V At,double Length,double Width,V Along){
+        while(DyeMarks.Num()>=260){
+            if(auto* Old=DyeMarks[0].Get()) Old->DestroyComponent();
+            DyeMarks.RemoveAt(0);
+        }
+        auto* Mark=Piece(Stage->GetRootComponent(),At,V(BodyHit?4:1.6,Length,Width),Dye,2,false,
+            FRotationMatrix::MakeFromXY(N,Along).Rotator(),true);
+        Mark->AttachToComponent(Surface,FAttachmentTransformRules::KeepWorldTransform);
+        DyeMarks.Add(TWeakObjectPtr<UStaticMeshComponent>(Mark));
+    };
+    Dab(Origin,R*(2.2+Slant),R*1.82,Tangent);
+    for(int I=0;I<9;I++){
+        double A=(I+Dice.FRand()*.55)*.69813;
+        V Out=Tangent*FMath::Cos(A)+Across*FMath::Sin(A);
+        double L=R*Dice.FRandRange(.45f,1.31f);
+        Dab(Origin+Out*R*.94+Tangent*R*Slant*.48,L,R*.38,Out);
+        if(!BodyHit && I%2==0){
+            V Point=Origin+Out*R*Dice.FRandRange(1.66f,2.95f);
+            FHitResult Nearby;
+            if(GetWorld()->LineTraceSingleByChannel(Nearby,Point+N*4,Point-N*6,ECC_Visibility,
+                FCollisionQueryParams(NAME_None,false,this)) && Nearby.GetComponent()==Surface)
+                Dab(Nearby.ImpactPoint+N*1.3,L*.34,L*.25,Out);
+        }
+        if(Shots.Num()<300){
+            V Flow=(N*.8+Out)*Dice.FRandRange(110.f,440.f);
+            auto* Dot=Piece(Stage->GetRootComponent(),Origin,V(9,4,4),Dye,2,false,Flow.Rotation(),true);
+            Shots.Add({Origin,Flow,.27f,1150.f,0.f,Fleck,Dot});
+        }
+    }
+    Tone(325,.16f,.48f,.78f);
+}
 void AFoundryRunner::Impact(FClubShot& Shot,const FHitResult& H){
     V At=H.ImpactPoint;
     int W=Shot.Kind;
+    if(W==Night::Kinetic) PaintBurst(H,Shot.Vel,Shot.Dye);
     V Force=Shot.Vel.GetSafeNormal()*(270+Night::Arsenal[W].kick*590);
     bool Flame=W==Night::Inferno || W==Night::Hellfire;
     auto* Part=H.GetComponent();
@@ -576,7 +840,7 @@ void AFoundryRunner::Impact(FClubShot& Shot,const FHitResult& H){
         if(Flash<=0) Tone(Head?1430:830,.087f,.32f,.22f);
         Flash=.13f;
         Sparks(At,Gore?Wine:Amber,4);
-        Spray(At,Force,Head?16:6);
+        Spray(At,Force,Head?31:13);
         int L=Night::Limb(Id);
         if(B.State.Hit(Shot.Damage*(Head?(W==Night::Needle?5.f:2.45f):1.f),Flame)) Kill(B,Force);
         else if(L>=0 && (B.Limbs[L]-=Shot.Damage*(W==Night::Breach?2.f:1.f))<=0)
@@ -675,8 +939,8 @@ void AFoundryRunner::StepShots(float Dt){
                 V At=H.ImpactPoint+H.ImpactNormal*3;
                 if(S.Kind==Drop){
                     if(Gore){
-                        if(Marks.Num()>=96){ Marks[0]->DestroyComponent(); Marks.RemoveAt(0); }
-                        auto* Spot=Piece(Stage->GetRootComponent(),H.ImpactPoint+H.ImpactNormal*.65,V(1.7,18,11),Wine,1,false,H.ImpactNormal.Rotation(),true);
+                        if(Marks.Num()>=180){ Marks[0]->DestroyComponent(); Marks.RemoveAt(0); }
+                        auto* Spot=Piece(Stage->GetRootComponent(),H.ImpactPoint+H.ImpactNormal*.65,V(1.8,Dice.FRandRange(13.f,39.f),Dice.FRandRange(9.f,25.f)),Wine,1,false,H.ImpactNormal.Rotation(),true);
                         Marks.Add(Spot);
                     }
                     Remove=true;
@@ -795,9 +1059,10 @@ void AFoundryRunner::Fire(){
         Dir.Normalize();
         double Size=Night::Radius(I)>0?17:I==Night::Inferno?14:7;
         V Shape=I==Night::Razor?V(26,26,4):V(Size);
-        auto* Orb=Piece(Stage->GetRootComponent(),Tip,Shape,Def.color,3,false,FRotator::ZeroRotator,true);
+        int Dye=I==Night::Kinetic?Night::Pigment(Load.rounds[I]):Def.color;
+        auto* Orb=Piece(Stage->GetRootComponent(),Tip,Shape,Dye,3,false,FRotator::ZeroRotator,true);
         float Life=I==Night::Inferno?.57f:I==Night::Frag?1.32f:2.6f;
-        Shots.Add({Tip,Dir*Def.speed,Life,Def.gravity,Def.damage,I,Orb});
+        Shots.Add({Tip,Dir*Def.speed,Life,Def.gravity,Def.damage,I,Orb,0,Dye});
     }
     Kick=Def.kick;
     Recoil=FMath::Min(2.4f,Recoil+Kick*Kick*(Aim>.5f?.7f:1.55f));
@@ -812,7 +1077,9 @@ void AFoundryRunner::Preferences(bool Write){
         GConfig->GetFloat(Section,TEXT("Zoom"),ZoomSensitivity,GGameUserSettingsIni);
         GConfig->GetBool(Section,TEXT("InvertY"),InvertY,GGameUserSettingsIni);
         GConfig->GetBool(Section,TEXT("Blood"),Gore,GGameUserSettingsIni);
-        Sensitivity=FMath::Clamp(Sensitivity,.1f,4.f);
+        bool Migrated=false;
+        GConfig->GetBool(Section,TEXT("SensitivityV2"),Migrated,GGameUserSettingsIni);
+        Sensitivity=Night::InitialSensitivity(Sensitivity,Migrated);
         ZoomSensitivity=FMath::Clamp(ZoomSensitivity,.1f,1.5f);
         for(int I=0;I<BindCount;I++){
             FString Value;
@@ -823,6 +1090,7 @@ void AFoundryRunner::Preferences(bool Write){
         }
         return;
     }
+    GConfig->SetBool(Section,TEXT("SensitivityV2"),true,GGameUserSettingsIni);
     GConfig->SetFloat(Section,TEXT("Sensitivity"),Sensitivity,GGameUserSettingsIni);
     GConfig->SetFloat(Section,TEXT("Zoom"),ZoomSensitivity,GGameUserSettingsIni);
     GConfig->SetBool(Section,TEXT("InvertY"),InvertY,GGameUserSettingsIni);
@@ -833,6 +1101,51 @@ void AFoundryRunner::Preferences(bool Write){
 }
 bool AFoundryRunner::HandleMenu(APlayerController* PC){
     auto Press=[PC](FKey Key){ return PC->WasInputKeyJustPressed(Key); };
+    bool WantPointer=PauseMenu || !Started || HP<=0 || Won;
+    if(WantPointer!=CursorMode){
+        CursorMode=WantPointer;
+        PC->bShowMouseCursor=CursorMode;
+        if(CursorMode){
+            FInputModeGameAndUI Mode;
+            Mode.SetHideCursorDuringCapture(false);
+            Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(Mode);
+        }else{
+            PC->SetInputMode(FInputModeGameOnly());
+            return true;
+        }
+    }
+    bool Click=Press(EKeys::LeftMouseButton);
+    bool Moved=false;
+    if(CursorMode){
+        int32 W=0,H=0;
+        float MX=0,MY=0;
+        PC->GetViewportSize(W,H);
+        if(PC->GetMousePosition(MX,MY) && W>0 && H>0){
+            Moved=MX/W!=PointerX || MY/H!=PointerY;
+            PointerX=MX/W; PointerY=MY/H;
+        }else if(DragRow<0) PointerX=PointerY=-1;
+    }
+    if(!PC->IsInputKeyDown(EKeys::LeftMouseButton)){
+        SuppressShot=false;
+        if(DragRow>=0){ DragRow=-1; Preferences(true); }
+    }
+    if(Click && CursorMode) SuppressShot=true;
+    if(HP<=0 || Won){
+        if(Click && PointerX>.07f && PointerX<.5f && PointerY>.66f && PointerY<.78f){
+            UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")));
+            return true;
+        }
+        return false;
+    }
+    if(!Started && !PauseMenu && Click){
+        if(PointerX>.07f && PointerX<.59f && PointerY>.44f && PointerY<.52f){
+            Armory=PointerX<.307f; MenuRow=Armory?Load.slot:0; PauseMenu=true;
+        }else if(PointerX>.07f && PointerX<.5f && PointerY>.66f && PointerY<.78f){
+            Started=true; Delay=1;
+        }
+        return true;
+    }
     if(Binding){
         if(Press(EKeys::P)||Press(EKeys::Escape)){ Binding=false; return true; }
         TArray<FKey> Keys;
@@ -860,23 +1173,39 @@ bool AFoundryRunner::HandleMenu(APlayerController* PC){
         return true;
     }
     if(!PauseMenu) return false;
-    int Rows=Armory?Night::Count:BindCount+4;
+    if(Click && PointerX>.66f && PointerX<.92f && PointerY>.055f && PointerY<.15f){
+        Armory=!Armory; MenuRow=Armory?Load.slot:0; return true;
+    }
+    if(Click && PointerY>.84f && PointerY<.94f && PointerX>.70f && PointerX<.90f){
+        PauseMenu=false; return true;
+    }
+    bool ResetClick=Click && !Armory && PointerX>.45f && PointerX<.68f && PointerY>.84f && PointerY<.94f;
+    int Hover=Night::MenuHit(PointerX,PointerY);
+    if((Moved || Click) && Hover>=0 && DragRow<0) MenuRow=Hover;
+    if(!Armory && Click && Hover>=0 && Hover<2 && PointerX>=.29f) DragRow=Hover;
+    if(DragRow>=0){
+        MenuRow=DragRow;
+        (DragRow==0?Sensitivity:ZoomSensitivity)=Night::Slider(DragRow,PointerX);
+        return true;
+    }
+    bool Pick=Press(EKeys::Enter) || (Click && Hover>=0);
+    int Rows=Armory?int(Night::Count):int(BindCount)+4;
     int Vertical=int(Press(EKeys::Down)||Press(EKeys::MouseScrollDown))-int(Press(EKeys::Up)||Press(EKeys::MouseScrollUp));
     int Horizontal=int(Press(EKeys::Right))-int(Press(EKeys::Left));
     MenuRow=(MenuRow+Rows+Vertical+(Armory?10*Horizontal:0))%Rows;
     if(Armory){
-        if(Press(EKeys::Enter)){ Load.Select(MenuRow); Equip(); PauseMenu=false; }
+        if(Pick){ Load.Select(MenuRow); Equip(); PauseMenu=false; }
         return true;
     }
-    if(Press(EKeys::BackSpace)){
-        Controls=Defaults(); Sensitivity=1; ZoomSensitivity=.57f; InvertY=false; Preferences(true);
-    }else if(MenuRow<4 && (Horizontal || Press(EKeys::Enter))){
+    if(ResetClick || Press(EKeys::BackSpace)){
+        Controls=Defaults(); Sensitivity=1.8f; ZoomSensitivity=.57f; InvertY=false; Preferences(true);
+    }else if(MenuRow<4 && (Horizontal || Pick)){
         if(MenuRow==0) Sensitivity=FMath::Clamp(Sensitivity+.05f*Horizontal,.1f,4.f);
         if(MenuRow==1) ZoomSensitivity=FMath::Clamp(ZoomSensitivity+.05f*Horizontal,.1f,1.5f);
         if(MenuRow==2) InvertY=!InvertY;
         if(MenuRow==3) Gore=!Gore;
         Preferences(true);
-    }else if(MenuRow>=4 && Press(EKeys::Enter)) Binding=true;
+    }else if(MenuRow>=4 && Pick) Binding=true;
     return true;
 }
 void AFoundryRunner::Tick(float DeltaSeconds){
@@ -887,7 +1216,7 @@ void AFoundryRunner::Tick(float DeltaSeconds){
     auto Press=[PC](FKey Key){ return PC->WasInputKeyJustPressed(Key); };
     auto Held=[PC](FKey Key){ return PC->IsInputKeyDown(Key); };
     if(Press(EKeys::F10)){ PC->ConsoleCommand(TEXT("quit")); return; }
-    if(HP>0 && !Won && HandleMenu(PC)) return;
+    if(HandleMenu(PC)) return;
     if(Press(EKeys::F5) || ((HP<=0 || Won) && Press(EKeys::R))){
         UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry"))); return;
     }
@@ -899,7 +1228,7 @@ void AFoundryRunner::Tick(float DeltaSeconds){
         FRotator Rot(-19+9*FMath::Sin(Clock+I),180+(I-4)*9+14*FMath::Sin(Clock*1.5+I*.2),0);
         Lasers[I]->SetWorldLocationAndRotation(V(1440,0,890)+Rot.Vector()*850,Rot);
     }
-    if(!Started && (Press(EKeys::Enter) || Press(Controls[FireKey]))) { Started=true; Delay=1; }
+    if(!Started && Press(EKeys::Enter)) { Started=true; Delay=1; }
     if(!Started) return;
     if(!Left && (Delay-=Dt)<=0) SpawnWave();
     float X,Y;
@@ -950,7 +1279,7 @@ void AFoundryRunner::Tick(float DeltaSeconds){
     float Reload=Load.reload>0?FMath::Sin(PI*Load.reload/Night::Arsenal[Load.slot].reload):0;
     Grip->SetRelativeLocation(V(12-Kick*6,18*(1-Aim),-16+7*Aim-Reload*17+(1-Aim)*FMath::Sin(Clock*12)*Axis.Size()*.72));
     Grip->SetRelativeRotation(FRotator(9*Kick-Reload*30,0,Reload*29));
-    if(Held(Controls[FireKey])) Fire();
+    if(!SuppressShot && Held(Controls[FireKey])) Fire();
     Muzzle->SetIntensity(22000*Kick*Kick);
     StepShots(Dt);
     StepEnemies(Dt);
@@ -995,11 +1324,19 @@ void AFoundryHud::DrawHUD(){
                 if(I<2) Value=FString::Printf(TEXT("<  %d%%  >"),FMath::RoundToInt(100*(I?P->ZoomSensitivity:P->Sensitivity)));
                 else if(I<4) Value=(I==2?P->InvertY:P->Gore)?TEXT("BE"):TEXT("KI");
                 else Value=P->Binding && Active?TEXT("Új gomb..."):P->Controls[I-4].ToString();
-                Text(Value,X+.196f,Y,Active?Amber:Silver,.85);
+                if(I<2){
+                    float Percent=((I?P->ZoomSensitivity:P->Sensitivity)-.1f)/(I?1.4f:3.9f);
+                    DrawRect(Tint(Steel),.30f*W,(Y+.017f)*H,.16f*W,4*S);
+                    DrawRect(Tint(Aqua),.30f*W,(Y+.017f)*H,.16f*W*Percent,4*S);
+                    DrawRect(Tint(Amber),(.30f+.16f*Percent)*W-4*S,Y*H,8*S,.037f*H);
+                    Text(FString::Printf(TEXT("%d%%"),FMath::RoundToInt(100*(I?P->ZoomSensitivity:P->Sensitivity))),.235f,Y,Amber,.83);
+                }else Text(Value,X+.196f,Y,Active?Amber:Silver,.85);
             }
         }
-        Text(P->Armory?TEXT("Nyilak   /   Enter: kiválasztás     TAB: vissza"):
-            TEXT("Nyilak: módosítás    Enter: új gomb    Backspace: alaphelyzet    P: vissza"),.11,.865,Amber,.89);
+        Text(P->Armory?TEXT("Kattints egy fegyverre"):TEXT("Kattints a sorra vagy húzd a csúszkát"),.11,.865,Silver,.83);
+        if(!P->Armory) Text(TEXT("[ ALAPHELYZET ]"),.47,.865,Amber,.9);
+        DrawRect(Tint(0x13404B),.70f*W,.847f*H,.19f*W,.065f*H);
+        Text(TEXT("VISSZA"),.755,.862,Aqua,1);
         return;
     }
     if(!P->Started || P->HP<=0 || P->Won || P->PauseMenu){
@@ -1007,13 +1344,26 @@ void AFoundryHud::DrawHUD(){
         DrawRect(Tint(Rose),.048f*W,.18f*H,.006f*W,.62f*H);
         Text(TEXT("PLASMA CITY    //    VOLT 09"),.08,.24,Aqua,1.45);
         Text(P->Won?TEXT("CLUB CLEAR"):P->HP<=0?TEXT("SIGNAL LOST"):P->PauseMenu?TEXT("PAUSED"):TEXT("OVERKILL"),.08,.31,0xFFFFFF,3.8);
-        Text(TEXT("[TAB] FEGYVERTÁR    /    [P] IRÁNYÍTÁS"),.08,.47,Amber,1.08);
+        Text(TEXT("[TAB] FEGYVERTÁR"),.08,.47,Amber,1.03);
+        Text(TEXT("[P] IRÁNYÍTÁS"),.32,.47,Aqua,1.03);
         Text(TEXT("Q / E KIHAJOLÁS    B CSOPORT    F LÁMPA"),.08,.54,Silver,.95);
         Text(TEXT("K BLOOD    F5 RESET    F10 EXIT"),.08,.59,Silver,.95);
         Text(P->HP<=0||P->Won?TEXT("[ R ]   RESTART"):P->PauseMenu?TEXT("[ P ]   RETURN"):TEXT("[ ENTER ]   DROP IN"),.08,.69,Aqua,1.5);
         return;
     }
-    Text(FString::Printf(TEXT("VOLT 09     /     %d OF 3     /     %d HOSTILES"),P->Wave,P->Left),.04,.05,Aqua,1.1);
+    V Loc=P->GetActorLocation();
+    Text(Loc.X<2100?TEXT("VOLT 09"):Loc.Z>780?TEXT("SKYLINE   /   03"):TEXT("CARGO 77"),.04,.094,Amber,.85);
+    Text(FString::Printf(TEXT("WAVE     /     %d OF 5     /     %d HOSTILES"),P->Wave,P->Left),.04,.05,Aqua,1.1);
+    if(P->Left>0 && P->Left<=2){
+        for(const auto& Bot:P->Enemies) if(Bot.State.life>0){
+            V Gap=Bot.Pos-Loc;
+            double Bearing=FMath::DegreesToRadians(Gap.Rotation().Yaw-P->GetActorRotation().Yaw);
+            float PX=float(.5*W+FMath::Sin(Bearing)*.24*H);
+            float PY=float(.5*H-FMath::Cos(Bearing)*.24*H);
+            DrawRect(Tint(Rose),PX-3*S,PY-3*S,6*S,6*S);
+            Text(FString::Printf(TEXT("%dm %s"),int(Gap.Size()/100),Gap.Z>160?TEXT("^"):Gap.Z<-260?TEXT("v"):TEXT("")),(PX+9*S)/W,(PY-9*S)/H,Amber,.75);
+        }
+    }
     Text(FString::Printf(TEXT("%06d    x%d"),P->Score,P->ComboTime>0?P->Combo:1),.79,.05,Amber,1.3);
     Text(FString::Printf(TEXT("%03d    /    %s"),int(P->HP),P->Dash<=0?TEXT("DASH"):TEXT("...")),.04,.875,0xFFFFFF,1.4);
     DrawRect(Tint(Rose),.04*W,.93*H,.22*W*P->HP/100,7*S);
