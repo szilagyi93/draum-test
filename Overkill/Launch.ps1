@@ -41,6 +41,7 @@ foreach ($disk in [IO.DriveInfo]::GetDrives()) {
     if ($disk.DriveType -eq 'Fixed' -and $disk.IsReady) {
         foreach ($dir in 'Epic Games','Program Files\Epic Games','Games\Epic Games','Games','UnrealEngine','') {
             $roots += "$($disk.Name)$dir\UE_5.6"
+            $roots += "$($disk.Name)$dir\UE_5.6.1"
         }
     }
 }
@@ -74,12 +75,16 @@ if ($kits) {
 if ($sdk) { Write-Host "Windows SDK: $($sdk.Name)" }
 else { Write-Warning 'Windows SDK nem talalhato. Visual Studio Installer > Windows 10/11 SDK.' }
 if (!$ue) {
-    Write-Host 'UE 5.6 nem talalhato. Epic Games Launcher > Unreal Engine > Library > + > 5.6 > Install.'
+    Write-Host 'Inditsd el az Epicben az Unreal Engine 5.6.1-et (Launch), majd futtasd ujra az OVERKILL.bat fajlt.'
     Write-Host 'Egyedi mappa eseten CMD pelda: set "UE_ROOT=D:\Epic Games\UE_5.6"'
     exit 2
 }
 Write-Host "UE 5.6: $ue"
 if ($Check) { exit 0 }
+try {
+    [void][IO.Directory]::CreateDirectory("$PSScriptRoot\Saved")
+    Set-Content -LiteralPath $cache -Value $ue -Encoding UTF8
+} catch { Write-Warning 'Az UE utvonalat nem sikerult menteni.' }
 $bin = "$ue\Engine\Binaries\Win64"
 $tools = "$ue\Engine\Build\BatchFiles"
 $project = "$PSScriptRoot\Overkill.uproject"
