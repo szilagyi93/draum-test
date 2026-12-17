@@ -1,0 +1,39 @@
+name: Plasma City Windows
+on:
+  push:
+    branches: [plasma-native]
+    paths: ['native/**', 'native/project.godot']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5.1
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.5.1-stable
+          curl -fsSL "$base/Godot_v4.5.1-stable_linux.x86_64.zip" -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot
+          chmod +x /tmp/godot
+      - name: Load the city
+        working-directory: native
+        run: |
+          /tmp/godot --headless --import
+          timeout 50 /tmp/godot --headless --quit-after 80 2>&1 | tee /tmp/log
+          grep -q CITY_READY /tmp/log
+          ! grep -E 'SCRIPT ERROR|ERROR:' /tmp/log
+      - name: Export Windows x64
+        working-directory: native
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz -o /tmp/t.zip
+          dest="$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          mkdir -p "$dest" ../build
+          unzip -jq /tmp/t.zip templates/windows_release_x86_64.exe -d "$dest"
+          /tmp/godot --headless --export-release "Windows Desktop" ../build/PlasmaCity.exe
+          test -s ../build/PlasmaCity.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlasmaCity-Windows
+          path: build/
