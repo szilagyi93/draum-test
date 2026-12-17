@@ -883,12 +883,12 @@ void AFoundryRunner::SpawnWave(){
     if(City && Enemies.Num()>=16){
         for(auto& Unit:Enemies){
             if(!Unit.Retired || Unit.State.life<=0 || V::Dist(Unit.Pos,GetActorLocation())<1800) continue;
-            for(auto* Mesh:Unit.Pieces) if(Mesh){
-                PreserveDye(Mesh);
+            for(auto* RetiredPiece:Unit.Pieces) if(RetiredPiece){
+                PreserveDye(RetiredPiece);
                 TArray<USceneComponent*> Details;
-                Mesh->GetChildrenComponents(false,Details);
+                RetiredPiece->GetChildrenComponents(false,Details);
                 for(auto* Detail:Details) Detail->DestroyComponent();
-                Mesh->DestroyComponent();
+                RetiredPiece->DestroyComponent();
             }
             Unit.State.life=0;
         }
