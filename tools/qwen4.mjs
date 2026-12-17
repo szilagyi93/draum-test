@@ -74,4 +74,21 @@ createServer(async(req,res)=>{
     if(res.headersSent) {emit({type:'error',error:e.message,message:e.message});res.end()}
     else res.writeHead(503,{'Content-Type':'application/json'}).end(JSON.stringify({ok:false,error:e.message}));
   }
+}).on('error', async error => {
+  if (error.code === 'EADDRINUSE') {
+    try {
+      const response = await fetch('http://127.0.0.1:8731/health', {
+        signal: AbortSignal.timeout(6000), redirect: 'error'
+      });
+      const health = await response.json();
+      if (response.ok && health.ok && /qwen[-_. ]?4/i.test(health.model)) {
+        console.log('A Qwen 4 proxy már fut (' + health.model + '). Indítás: make dev');
+        return;
+      }
+    } catch { /* The listener did not return a usable health response. */ }
+    console.error('A 8731-es port foglalt, a Qwen 4 kapcsolat nem igazolt. Ellenőrzés: make health');
+  } else {
+    console.error('A proxy indítása sikertelen:', error.message);
+  }
+  process.exitCode = 1;
 }).listen(port,'127.0.0.1',()=>console.log('Plasma City / Qwen4 bridge on 127.0.0.1:8731'));
