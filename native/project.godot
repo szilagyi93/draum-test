@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="Plasma City • Nightfall"
+run/main_scene="res://night.tscn"
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=2
+window/stretch/mode="canvas_items"
+[rendering]
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/screen_space_aa=1
