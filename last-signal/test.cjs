@@ -339,4 +339,48 @@ for(const gun of ['Digit1','Digit2']){
  for(const c of legacy.folk){delete c.mem;delete c.trait}
  assert(settle(createGame(),JSON.stringify(legacy)).personById(0).mem.length===0,'older saves')
 }
+{
+ const {settle}=require('./engine.js')
+ const setup=()=>{
+  const g=settle(createGame()),c=g.personById(0)
+  Object.assign(c,{x:0,z:5,a:Math.PI,step:null,lookUntil:g.town.time+8})
+  return {g,c}
+ }
+ const {g,c}=setup()
+ for(let n=0;n<45;n++)g.update(1/60)
+ assert(g.speaker()===c&&g.address.line.includes('Dinner'),'spontaneous greeting')
+ g.action('Digit2')
+ for(let n=0;n<16;n++)g.update(1/60,{aim:true})
+ assert(c.hands>g.town.time&&c.trust<0&&c.hp===100,'aim alone raises hands')
+ g.action('KeyL');g.update(1/60)
+ assert(!c.hands&&g.address.line.includes('talk'),'lower weapon')
+ const test=setup()
+ test.c.a=0;test.g.action('Digit1')
+ for(let n=0;n<20;n++)test.g.observe(1/60)
+ assert(!test.c.hands,'no sight behind')
+ test.g.p.x=-6;test.g.p.z=24;test.g.p.a=-Math.PI/2
+ Object.assign(test.c,{x:-22,z:24,a:Math.PI/2})
+ assert(!test.g.clear(test.c,test.g.p),'wall fixture')
+ for(let n=0;n<20;n++)test.g.observe(1/60)
+ assert(!test.c.hands,'no sight through wall')
+ g.action('Digit2')
+ for(let n=0;n<10;n++)g.update(1/60,{aim:true,fire:true})
+ assert(c.hp<100&&g.stains.length,'ballistic injury')
+ g.p.z=c.z-1
+ const hp=c.hp
+ g.action('KeyH')
+ assert(c.hp>hp&&g.med===1,'first aid')
+ g.injure(c,25,{x:c.x+.36,y:1.2,z:c.z},2)
+ assert(c.armL||c.armR,'arm injury')
+ const b=g.personById(1),mate=g.personById(2)
+ g.injure(b,130,b,4)
+ assert(b.dead&&mate.mate===null&&mate.mourning===b.name,'bereavement')
+ const back=settle(createGame(),g.save())
+ assert(back.personById(1).dead&&back.med===1,'persistent consequences')
+ const child=back.personById(3);child.age=8
+ back.injure(child,200,child,4)
+ assert(child.hp===100&&!child.dead,'children take shelter')
+ back.action('KeyK');assert(!back.blood,'effects toggle')
+ assert(messages({city:true,greeting:true,text:'Hello',history:[]})[0].content.includes('simple English'),'English speech')
+}
 console.log('PASS')

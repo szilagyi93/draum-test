@@ -31,6 +31,37 @@ function music(){
 const saveKey='plasma.last-signal.world.v1'
 let saved='',started=false,saveError=false,saveAt=0,planning=null
 try{saved=localStorage.getItem(saveKey)||''}catch{saveError=true}
+// Speak local English voices only. Do not send dialogue to remote voice services.
+const synth=window.speechSynthesis
+let voices=[],voiceOn=true,nextStreetVoice=0,voiceFault=false
+function refreshVoices(){
+ voices=(synth?.getVoices()||[]).filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang))
+}
+refreshVoices()
+synth?.addEventListener?.('voiceschanged',refreshVoices)
+function speak(c,line,priority=false){
+ if(!voiceOn||muted||!synth||!line||c.dead||typeof SpeechSynthesisUtterance==='undefined')return
+ if(!voices.length)refreshVoices()
+ if(!voices.length||(!priority&&(synth.speaking||synth.pending)))return
+ if(priority)synth.cancel()
+ const u=new SpeechSynthesisUtterance(line)
+ u.voice=voices[c.id%voices.length];u.lang=u.voice.lang
+ u.rate=.88;u.pitch=.92+.05*(c.id%4);u.volume=priority?1:.64
+ u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))voiceFault=true}
+ synth.speak(u)
+}
+function streetVoice(speaker){
+ if(speaker){
+  const addr=g.address
+  if(addr.spoken!==addr.line){
+   addr.spoken=addr.line;speak(speaker,addr.line,true)
+  }
+  return
+ }
+ if(g.t<nextStreetVoice)return
+ const c=g.residents().find(o=>o.line&&o.since<=g.town.time&&g.town.time-o.since<.6&&dist(g.p,o)<6&&g.clear(g.p,o)&&!(o.hiddenUntil>g.town.time))
+ if(c){speak(c,c.line);nextStreetVoice=g.t+2}
+}
 const townKey='plasma.kodpiac.v2'
 let chatter=null,nextChat=0,labels=null
 const escapeHTML=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -44,19 +75,33 @@ function enterTown(){
  g.noise=noise;resume();g.say('E · beszélgetés    TAB · térkép    J · lakók és hírek',5)
 }
 function townContext(c,ambient=false){
- return {név:c.name,életkor:c.age,foglalkozás:g.describe(c),helyzet:g.activity(c),bizalom:c.trust,pénz:c.cash,
+ return {név:c.name,életkor:c.age,foglalkozás:g.describe(c),helyzet:g.activity(c),életerő:Math.ceil(c.hp),gyászol:c.mournUntil>g.town.time?c.mourning:undefined,bizalom:c.trust,pénz:c.cash,
   beszélgetések:ambient?undefined:c.notes,jellem:c.trait,cél:c.age>=18?c.goal:undefined,megtakarítás:c.fund,vita:g.personById(c.dispute)?.name,
   titok:!ambient&&c.trust>=3&&c.age>=18?c.secret:undefined,emlékek:c.mem.slice(0,6).map(m=>[m.day,m.via||'saját élmény',m.line]),
   partner:g.personById(c.mate)?.name,szülők:c.parents.map(id=>g.personById(id)?.name),idő:g.clock(),hírek:g.town.log.slice(0,3)}
 }
-async function requestTown(c,text,ctrl,other){
+async function requestTown(c,text,ctrl,other,greeting=false){
  const res=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
-  body:JSON.stringify({city:true,ambient:!!other,text,context:{én:townContext(c,!!other),szomszéd:other?townContext(other,true):undefined},history:other?[]:c.history.slice(-6)})})
+  body:JSON.stringify({city:true,greeting,ambient:!!other,text,context:{én:townContext(c,!!other||greeting),szomszéd:other?townContext(other,true):undefined},history:other||greeting?[]:c.history.slice(-6)})})
  const v=await res.json()
  if(!res.ok||!v.speech)throw Error('offline')
  return v
 }
+async function initiate(){
+ const addr=g.address,c=g.speaker()
+ if(!c||!model||addr.danger||addr.asked||chatter||pending||g.t<nextChat||addr.end-g.town.time<3||!g.holstered)return
+ addr.asked=true
+ const ctrl=new AbortController(),world=g
+ chatter=ctrl;nextChat=g.t+24
+ const timer=setTimeout(()=>ctrl.abort(),3900)
+ try{
+  const v=await requestTown(c,'A járókelő éppen feléd fordult.',ctrl,null,true)
+  if(world!==g||g.address!==addr||g.speaker()!==c||!g.holstered||g.mode!=='play'||ctrl.signal.aborted)return
+  addr.line=c.line=v.speech.slice(0,125);addr.end=c.lookUntil=g.town.time+4;c.since=g.town.time
+ }catch{}finally{clearTimeout(timer);chatter=null}
+}
 async function overhear(){
+ if(g.speaker()){initiate();return}
  const pair=g.pair
  if(!model||!pair||chatter||pending||g.t<nextChat||g.town.time-pair.time>2)return
  const ctrl=new AbortController(),world=g
@@ -73,7 +118,7 @@ function townPanel(card){
  const button=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;card.append(b)}
  const title=name=>'<small>KÖDPIAC   /   '+g.clock()+'   /   '+g.residents().length+' LAKÓ</small><h2>'+name+'</h2>'
  if(g.mode==='pause'){
-  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang<br>A lövések elől a lakók hazamenekülnek. A piac délután telik meg, a klub este hatkor nyit.</p>'
+  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang<br>N · angol beszéd &nbsp; H · sérült ellátása &nbsp; K · véres effektek<br>A felnőttek megsérülhetnek és végleg meghalhatnak. A drónpróbán is figyelj a járókelőkre. A piac délután telik meg, a klub este hatkor nyit.</p>'
  }else if(g.mode==='atlas'){
   const dot=(o,r,col)=>'<circle cx="'+(o.x+32)+'" cy="'+(70-o.z)+'" r="'+r+'" fill="'+col+'"/>'
   let svg='<svg style="width:29cqw;background:#080e21" viewBox="-3 0 70 73">'
@@ -86,12 +131,14 @@ function townPanel(card){
   button('6 ÓRA MÚLVA',()=>{g.advanceTown(72);checkpoint();townPanel(card)})
  }else if(g.mode==='visit'){
   const c=g.guest
-  card.innerHTML=title(escapeHTML(c.name))+'<small>'+escapeHTML(c.age+' éves · '+g.describe(c)+' · '+c.trait+' · '+g.activity(c))+'</small><small>'+escapeHTML(c.age>=18?c.goal+' · '+c.fund+'/30 ₡'+(c.dispute!=null?' · vita vele: '+g.personById(c.dispute)?.name:''):'')+'</small><div id="log"></div><input id="input" maxlength="320" placeholder="Beszélgess vele magyarul…"><button id="send">KÜLDÉS</button><div id="ai"></div>'
+  if(g.speaker()===c){c.history.push({who:c.name,line:g.address.line});c.history=c.history.slice(-8);g.address=null;c.lookUntil=0}
+  card.innerHTML=title(escapeHTML(c.name))+'<small>'+escapeHTML(c.age+' éves · '+g.describe(c)+' · '+Math.ceil(c.hp)+' HP · '+c.trait+' · '+g.activity(c))+'</small><small>'+escapeHTML(c.age>=18?c.goal+' · '+c.fund+'/30 ₡'+(c.dispute!=null?' · vita vele: '+g.personById(c.dispute)?.name:''):'')+'</small><div id="log"></div><input id="input" maxlength="320" placeholder="Beszélgess vele magyarul…"><button id="send">KÜLDÉS</button><div id="ai"></div>'
+  const reply=line=>{addLine(c.name+' / '+line);speak(c,line,true)}
   const status=msg=>$('ai').textContent='Bizalom '+c.trust+'  ·  '+msg
   const tell=(who,line)=>{c.history.push({who,line});c.history=c.history.slice(-8);addLine(who+' / '+line)}
   for(const m of c.history)addLine(m.who+' / '+m.line)
   if(c.mem.length)addLine(g.socialChoice(c,'memory'),'you')
-  else if(!c.history.length)addLine(c.name+' / '+(c.line&&w.time-c.since<5?c.line:'Szia! Mi járatban?'))
+  else if(!c.history.length)reply('Hi! What is up?')
   status('Vacsora a táskádban: '+w.bag)
   const send=async()=>{
    const value=$('input').value.trim().slice(0,320)
@@ -104,7 +151,7 @@ function townPanel(card){
    try{
     const v=await response
     if(pending!==ctrl)return
-    tell(c.name,v.speech)
+    tell(c.name,v.speech);speak(c,v.speech,true)
     if(v.memory){c.notes??=[];c.notes.unshift(v.memory);c.notes.length=Math.min(6,c.notes.length)}
     if(v.action==='apology'||v.action==='peace')addLine(g.socialChoice(c,v.action),'you')
     else if(v.attitude==='cold')c.trust=Math.max(-4,c.trust-1)
@@ -117,30 +164,31 @@ function townPanel(card){
    finally{clearTimeout(timer);if(pending===ctrl){pending=null;checkpoint()}}
   }
   $('send').onclick=send;$('input').onkeydown=e=>{if(e.key==='Enter')send()};$('input').focus()
-  button('VACSORÁT ADOK',()=>{if(!pending)status(g.offer(c)?'Köszi, ez jól jött!':'Vegyél vacsorát a piacon. Naponta egyszer kínálhatsz meg.')})
+  button('VACSORÁT ADOK',()=>{if(!pending){reply(g.offer(c)?'Thanks! I was hungry.':'No, thanks.');status('Vacsora · '+w.bag)}})
   if(c.age>=18)for(const [name,choice] of [['TÁMOGATOM · 10 ₡','fund'],['TITOK','secret'],['BOCSÁNATOT KÉREK','apology'],['KIBÉKÍTEM ŐKET','peace']]){
    if(choice==='peace'&&c.dispute==null||choice==='apology'&&!c.mem.some(m=>m.delta<0))continue
-   button(name,()=>{if(!pending){addLine(g.socialChoice(c,choice));status('Egyenleg · '+w.credits+' ₡   /   Alap · '+c.fund+'/30 ₡');checkpoint()}})
+   button(name,()=>{if(!pending){reply(g.socialChoice(c,choice));status('Egyenleg · '+w.credits+' ₡   /   Alap · '+c.fund+'/30 ₡');checkpoint()}})
   }
-  if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)status(g.invite(c,order)?'Rendben!':'Előbb ismerjük meg egymást!')})
+  if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)reply(g.invite(c,order)?'Okay!':'I do not know you well enough.')})
  }
  button('VISSZA',exit)
 }
 function townHud(){
- const w=g.town,p=g.p,c=g.neighbor(),s=g.sites.find(o=>dist(o,p)<4)
+ const w=g.town,p=g.p,speaker=g.speaker(),c=speaker||g.neighbor(),s=g.sites.find(o=>dist(o,p)<4)
  $('task').innerHTML='<em>KÖDPIAC &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().length+' lakó &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
- $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK ÉS LAKÓK'
+ streetVoice(speaker)
+ $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK   /   N · '+(!voiceOn?'NÉMA':voiceFault||!voices.length?'CSAK FELIRAT':'EN HANG')
  $('kits').textContent='TAB · TÉRKÉP    P · IRÁNYÍTÁS'
  $('health').style.display='none';$('marker').style.display='none'
  $('gun').textContent=g.holstered?'0–5 · FEGYVEREK   /   Y · DRÓNPRÓBA':g.weaponName()+'   /   '+(g.reload?'TÖLTÉS':g.counter())
  $('ret').style.color=g.hit>0?'#ff5258':'white'
  $('ret').textContent=g.hit>0?'×':g.holstered||g.first()&&g.ads>.9?'':'+'
- $('hint').textContent=(c?'E · '+c.name+'   ':'')+(s?'G · '+['Vacsora '+g.price()+' ₡','Munka +18 ₡','Várj egy órát','Zene · 1 óra','Tea · 1 óra','Pihenés','Alvás · 6 óra','Alvás · 6 óra'][s.i]:'')
- $('info').textContent=g.msgTime>0?g.msg:''
+ $('hint').textContent=(c?(c.hands>w.time?'L · Fegyver elrakása':c.panicUntil>w.time?'Menekül':'E · '+c.name)+(c.hp<100&&dist(p,c)<3.5?'  H · Segítség ('+g.med+')':'')+'   ':'')+(s?'G · '+['Vacsora '+g.price()+' ₡','Munka +18 ₡','Kötszerek','Zene · 1 óra','Tea · 1 óra','Pihenés','Alvás · 6 óra','Alvás · 6 óra'][s.i]:'')
+ $('info').textContent=speaker?speaker.name+'   /   '+g.address.line:g.msgTime>0?g.msg:''
  if(!labels){
   labels=document.createElement('div');labels.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';$('hud').append(labels)
  }
- let html='',spoken=false
+ let html='',spoken=!!speaker
  const tag=(o,h,line,color)=>{
   const [x,y,z]=r.project(o.x,h,o.z)
   if(z<1||x<0||x>W||y<0||y>H||!g.clear(p,o,h))return false
@@ -148,14 +196,15 @@ function townHud(){
   return true
  }
  for(const v of g.sites)if(dist(v,p)<28)tag(v,4.35,v.name,'#70ffe0')
- for(const o of g.residents().filter(o=>dist(p,o)<12).sort((a,b)=>dist(p,a)-dist(p,b))){
+ for(const o of g.residents().filter(o=>!(o.hiddenUntil>w.time)&&dist(p,o)<12).sort((a,b)=>dist(p,a)-dist(p,b))){
   if(!spoken&&o.since<=w.time&&w.time-o.since<2.8)spoken=tag(o,2.4,o.name+' · '+o.line,'#ffdc96')
  }
- if(c&&!spoken)tag(c,2.1,c.name+' · '+g.activity(c),'#ffffff')
+ if(g.focused&&g.focused.age>=18&&!g.focused.dead)tag(g.focused,2.16,g.focused.name+' · '+Math.ceil(g.focused.hp)+' HP',g.focused.hands>w.time?'#ff785a':'#ffe6c5')
+ else if(c)tag(c,2.1,c.name+' · '+g.activity(c),'#ffffff')
  let radar=''
  for(const v of [...g.sites,...g.residents()]){
   const dx=v.x-p.x,dz=v.z-p.z
-  if(dx*dx+dz*dz>31*31)continue
+  if(v.hiddenUntil>w.time||dx*dx+dz*dz>31*31)continue
   radar+='<i style="left:'+(50+1.4*(dx*cos(p.a)-dz*sin(p.a)))+'%;top:'+(50-1.4*(dz*cos(p.a)+dx*sin(p.a)))+'%;color:'+(v.i!=null?'#65ffe5':'#ffd084')+'">'+(v.i!=null?'◆':'•')+'</i>'
  }
  $('map').innerHTML=radar
@@ -353,7 +402,7 @@ function show(){
   card.innerHTML='<small>'+tag+'</small><h2>'+title+'</h2><p>'+body+'</p><button id="go">'+button+'</button>'
   $('go').onclick=action
  }
- if(g.town){chatter?.abort();townPanel(card);return}
+ if(g.town){chatter?.abort();if(g.mode!=='visit')synth?.cancel();townPanel(card);return}
  if(g.mode==='title'){
   card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>KÖDPIAC &nbsp; // &nbsp; SZABAD ÉLET</small><p>Reggel a műhelyben dolgoznak, délután a piacon találkozol velük. Mire a Fényklub kinyit, már mindenki tudja, ki kivel jár. Itt te döntöd el, mivel töltöd a napod.</p><button id="go">BELÉPEK A NEGYEDBE ▶</button><button id="campaign">KAMPÁNY</button><button id="guide">KAMPÁNY SÚGÓ</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
   $('go').onclick=enterTown
@@ -474,7 +523,13 @@ onkeydown=e=>{
   if(i>=0){e.preventDefault();hackKey(i)}
   return
  }
- if(e.code==='KeyM'){muted=!muted;g.say(muted?'Hang ki':'Hang be');return}
+ if(g.town&&e.code==='KeyN'){
+  voiceOn=!voiceOn;refreshVoices();voiceFault=false;synth?.cancel()
+  if(voiceOn&&voices.length)speak({id:0},'Hello! Can you hear me?',true)
+  g.say(!voiceOn?'Beszéd ki':voices.length?'Angol beszéd':'Nincs helyi angol hang · feliratok aktívak')
+  return
+ }
+ if(e.code==='KeyM'){muted=!muted;if(muted)synth?.cancel();g.say(muted?'Hang ki':'Hang be');return}
  if(e.code==='KeyP'||e.code==='Escape'){
   if(g.mode==='pause')resume();else pause()
   return

@@ -15,7 +15,17 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját na
 | 0, 1, 2 | Ököl, VX–7 puska, S–10 pisztoly |
 | 3, 4, 5 | Lángszóró, gránát, sokkolóbot |
 | Y | Drónpróba indítása vagy leállítása a negyedben |
+| H | Közeli sérült ellátása, kötszerpótlás a klinikán G-vel |
+| N | Egyszerű angol beszéd be és ki, bekapcsoláskor hangpróba |
+| M | Minden hang némítása |
+| K | Véres effektek és látható végtagsérülések be és ki |
 | P, Esc | Szünet, visszalépés |
+
+### Megszólítás és veszélyérzet
+
+A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel. Magától megszólíthat. Az E gombbal válaszolhatsz. A lakók egyszerű angol mondatokat használnak. Magyarul és angolul is írhatsz nekik. A böngésző helyi angol hangot keres, ennek hiányában a felirat olvasható. A Qwen a szöveget állítja elő. A sürgős figyelmeztetésekhez nem kell kivárni a modell válaszát.
+
+Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segítségért kiálthat. L-lel időben elteheted a fegyvert. A szemtanúk elmenekülnek, a sérültek a klinikára igyekeznek. A felnőtt lakók maradandó sérülést szenvedhetnek és meghalhatnak. Ez a drónpróba közben is érvényes. A K csak a látványt kapcsolja ki. A gyerekek veszély esetén menedékbe vonulnak és nem sebezhetők.
 
 ### Fegyverpróba
 
@@ -27,7 +37,7 @@ A szemtanúk saját emléket őriznek. Találkozáskor legfeljebb két lépésbe
 
 Kérhetsz bocsánatot, adhatsz vacsorát és naponta egyszer 10 kredittel támogathatod egy felnőtt lakó tervét. A cél 30 kredit, utána hat adaggal gyarapodik a piac készlete. Két bizalomponttól elsimíthatsz egy műszak miatti vitát, háromtól rákérdezhetsz a lakó titkára. A Qwen nélküli gombos lehetőségek is módosítják a kapcsolatokat.
 
-Egy nap 4 perc 48 másodperc. Minden negyedik napon öregszenek a lakók. A rendszer a találkozásokat, a kapcsolatokat, a születést és az időskori halált egyszerűsítve szimulálja. A lövések elől a civilek menekülnek, sérülést nem kapnak. A játék a böngészőben külön menti a két módot. Ugyanazon a címen és porton visszatérve legfeljebb egy játéknap telik el a távollétedben.
+Egy nap 4 perc 48 másodperc. Minden negyedik napon öregszenek a lakók. A rendszer a találkozásokat, a kapcsolatokat, a születést és az időskori halált egyszerűsítve szimulálja. A lakók emlékeznek a fenyegetésre, és gyászolják az elvesztett családtagokat. A játék a böngészőben külön menti a két módot. Ugyanazon a címen és porton visszatérve legfeljebb egy játéknap telik el a távollétedben.
 
 A napirend, a piac, a kapcsolatok és az alapbeszélgetések a helyi szimulációból jönnek. Qwen 4-gyel magyarul írhatsz a lakóknak, akik elfogadhatnak vagy elutasíthatnak meghívásokat. A közelben beszélgető felnőttek időnként önállóan is programot szervezhetnek a modell segítségével. A játék legfeljebb 24 másodpercenként indít egy ilyen háttérkérést.
 

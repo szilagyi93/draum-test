@@ -461,6 +461,7 @@ function human(r,o,t,hero=false){
   r.box(o.x+(x*c+z*s)*q,(h+y)*q+(o.y||0),o.z+(-x*s+z*c)*q,w*q,v*q,d*q,col,a+ang,lit)
  }
  for(const i of [-1,1]){
+  if(o.injury&&o[i<0?'legL':'legR'])continue
   b(i*.146,.37-y*.5,i*stride,.225,.70+y,.27,0x101325)
   b(i*.146,.14-y,i*stride+.04,.25,.25,.39,0x20243a)
   b(i*.146,.43-y*.5,i*stride,.235,.08,.28,0x464864)
@@ -473,6 +474,8 @@ function human(r,o,t,hero=false){
  b(0,1.68,.207,.4,.092,.04,neon,true)
  b(0,1.46,0,.69,.19,.52,hero?0xff7034:coat)
  for(const i of [-1,1]){
+  if(o.injury&&o[i<0?'armL':'armR'])continue
+  if(o.raised){b(i*.42,1.55,0,.18,.49,.21,coat);b(i*.44,1.88,0,.15,.25,.16,neon,true);continue}
   b(i*.37,1.31,.06,.21,.35,.32,coat)
   b(i*.37,1.39,.025,.235,.145,.36,hero?0xff8a35:0x55516a)
   b(i*.37,1.28,-.109,.19,.045,.02,neon,true)
@@ -500,7 +503,7 @@ function human(r,o,t,hero=false){
   b(-.25,.55,-.4,.105,.29,.045,gold)
   for(let i of [-1,1])b(i*.23,.78,-.15,.22,.59,.22,coat)
  }
- if(o.npc){for(let i of [-1,1])b(i*.38,1.02,0,.175,.44,.23,coat);return}
+ if(o.npc){for(let i of [-1,1])if(!o.raised&&!(o.injury&&o[i<0?'armL':'armR']))b(i*.38,1.02,0,.175,.44,.23,coat);return}
  b(.36,1.25,.39,.17,.19,.56,0x27273a)
  b(-.09,1.24,.39,.55,.18,.2,0x191c30,false,-.49)
  if(o.quiet){
@@ -989,6 +992,9 @@ function createGame(seed=7){
   const enter=Math.max(0,Math.min(a,b),Math.min(c,e),Math.min(f,j))
   return enter<=Math.min(1,Math.max(a,b),Math.max(c,e),Math.max(f,j))?enter:Infinity
  }
+ function targets(){
+  return g.town?[...g.actors,...g.town.folk.filter(c=>!c.dead&&c.age>=18&&!(c.hiddenUntil>g.town.time))]:g.actors
+ }
  function contact(b,dx,dy,dz){
   let best=b.y+dy<=radius&&dy<0?Math.max(0,(radius-b.y)/dy):Infinity,body=null
   for(const w of walls){
@@ -996,7 +1002,7 @@ function createGame(seed=7){
    const t=slab(b.x,b.y,b.z,dx,dy,dz,w.x,w.h/2,w.z,w.w/2,w.h/2,w.d/2)
    if(t<best)best=t
   }
-  for(const o of b.enemy?[p]:g.actors){
+  for(const o of b.enemy?[p]:targets()){
    if(o.npc||o.hp<=0)continue
    const h=o.low?.75:.95,r=o.boss?.74:.39
    const t=slab(b.x,b.y,b.z,dx,dy,dz,o.x,(o.y||0)+h,o.z,r,h,r)
@@ -1007,6 +1013,8 @@ function createGame(seed=7){
   sparks(b,b.col);scare(b.x,b.z,9)
   if(body===p){
    p.hp-=b.damage;g.red=.32;g.shake=.04;g.lastHit=0;g.noise('hurt')
+  }else if(body?.civil){
+   g.injure(body,b.damage,b,b.silent?2:1)
   }else if(body){
    const unaware=!body.alert
    body.alert=true
@@ -1067,7 +1075,8 @@ function createGame(seed=7){
   g.kills++;g.credits+=5;g.noise('kill');sparks(o,gold);g.say(o.boss?'Őr leállítva':'Őr semlegesítve',.9)
  }
  // All attacks share the level collision volumes. Civilian reactions are social.
- function harm(o,amount,stun=0){
+ function harm(o,amount,stun=0,kind=g.weapon){
+  if(o.civil){g.injure(o,amount,{x:o.x,y:1.1,z:o.z},kind);return}
   if(o.hp<=0||o.npc)return
   o.alert=true
   if(o.boss&&g.phase<2){g.say('Pajzs aktív!',1);return}
@@ -1107,8 +1116,7 @@ function createGame(seed=7){
   }
   const radius=fire?7:baton?2.45:1.85
   let struck=false
-  for(const o of g.actors){
-   if(o.npc||o.hp<=0)continue
+  for(const o of targets().filter(o=>!o.npc&&o.hp>0).sort((a,b)=>dist(a,p)-dist(b,p))){
    const d=dist(o,p),along=(o.x-p.x)*s+(o.z-p.z)*c
    const y=start.y+g.pitch*along
    if(d>radius||along<d*(fire?.955:.55)||y<-.18||y>2.2||wallHit(start,o.x,clamp(y,.2,1.7),o.z))continue
@@ -1138,9 +1146,9 @@ function createGame(seed=7){
    sparks(b,red);sparks(b,gold);g.noise('boom');g.shake=.07
    g.burst={...b,time:g.t}
    g.witness?.(b,16,'gránátot robbantott',-2);scare(b.x,b.z,16)
-   for(const o of g.actors){
+   for(const o of targets()){
     const d=dist(o,b)
-    if(d<5.8&&!wallHit(b,o.x,1.1,o.z))harm(o,Math.ceil(126-17*d),.65)
+    if(d<5.8&&!wallHit(b,o.x,1.1,o.z))harm(o,Math.ceil(126-17*d),.65,4)
    }
    return false
   })
@@ -1194,7 +1202,7 @@ function createGame(seed=7){
   g.trigger=!!k.fire
   k.tap=false
   ordnance(dt)
-  if(g.town)g.advanceTown(dt)
+  if(g.town){g.observe(dt);g.advanceTown(dt);g.tickEffects(dt)}
   else{street(dt);districtTick(dt);companion(dt)}
   for(let o of g.actors){
    if(o.hp<=0||o.npc)continue
@@ -1284,10 +1292,11 @@ function settle(g,raw){
  w.sequence??=0
  const traits=['óvatos','kíváncsi','szókimondó','segítőkész','bizalmatlan','társaságkedvelő','lobbanékony']
  const wishes=['saját standot nyitna','újraindítaná a régi villamost','ingyenes rendelőt szeretne','zenekart alapítana','teaházat nyitna','fákat ültetne']
- const secrets=['A stand alatt őrzöm a régi piac kulcsát.','Én kötöttem vissza az áramot a nyugati udvarban.','Éjszakánként engedély nélkül rendelek.','Én írtam a Fényklub nyitózenéjét.','A teaház hátsó szobájában alszom.','A tetőn titokban gyümölcsfákat nevelek.']
+ const secrets=['I have the key to the old market.','I fixed the power in the west yard.','I work at the clinic at night. No one knows.','I wrote the first song for the club.','I sleep in the back of the tea shop.','I grow fruit on the roof.']
  function identity(c){
+  c.hp??=100;c.exposure=0
   c.trait??=traits[c.id%traits.length];c.mem??=[];c.goal??=wishes[c.job]
-  c.secret??=secrets[c.job];c.fund??=0;c.dispute??=null
+  c.secret=secrets[c.job];c.fund??=0;c.dispute??=null
  }
  w.folk.forEach(identity)
  function remember(c,m){
@@ -1299,14 +1308,130 @@ function settle(g,raw){
   return true
  }
  const story=(line,delta)=>({id:++w.sequence,line,delta,day:day(),hop:0})
+ // Sight, first contact, escalation and rescue use the same neighbourhood clock.
+ g.med=w.bandages??2
+ g.blood=w.blood!==false
+ g.debris=[];g.stains=[]
+ const nearby=(c,d)=>dist(c,p)<d&&g.clear(p,c,1.43)
+ const facing=(c,o)=>((o.x-c.x)*sin(c.a)+(o.z-c.z)*cos(c.a))/Math.max(.001,dist(c,o))
+ function call(c,line,seconds,danger=false){
+  c.line=line;c.since=w.time;c.lookUntil=w.time+seconds
+  g.address={c,line,end:c.lookUntil,danger}
+  c.a=Math.atan2(p.x-c.x,p.z-c.z)
+ }
+ g.speaker=()=>g.address&&g.address.end>w.time&&!g.address.c.dead&&nearby(g.address.c,10)?g.address.c:null
+ function alarm(c){
+  c.until=0;c.step=null
+  c.panicUntil=w.time+(c.trait==='óvatos'?22:12)
+ }
+ function shelter(c){
+  c.hiddenUntil=w.time+24;c.here=false;c.until=0
+  c.x=sites[c.home].x;c.z=sites[c.home].z;c.step=null
+ }
+ g.observe=dt=>{
+  const armed=!g.holstered&&g.weapon!==0
+  const visible=living().filter(c=>nearby(c,18))
+  const cam=g.camera()
+  let target=null,nearest=Infinity
+  if(armed)for(const c of visible){
+   const dx=c.x-cam.x,dz=c.z-cam.z,d=dx*sin(cam.a)+dz*cos(cam.a)
+   const across=Math.abs(dx*cos(cam.a)-dz*sin(cam.a)),y=cam.y+(cam.pitch-.085*.5625/cam.f)*d
+   if(d<.1||d>=nearest||across>.45+.012*d||y<.12||y>2.04||!g.clear(cam,c,1.43))continue
+   nearest=d;target=c
+  }
+  g.focused=target
+  for(const c of visible){
+   const sees=facing(c,p)>.15||dist(c,p)<1.65
+   if(c===target&&sees){
+    if(c.age<18){shelter(c);continue}
+    if(!c.exposure)c.lookUntil=w.time+.26
+    c.exposure=(c.exposure||0)+dt
+    if(c.exposure>.19&&!(c.warned>w.time)){
+     c.warned=w.time+15;c.until=0;c.dance=false;c.walk=false;c.step=null
+     const line=c.trust>=2?'Hey, it is me! Put it down!':c.trait==='lobbanékony'?'Get that weapon away from me!':'Please, do not shoot!'
+     c.hands=w.time+1.9
+     call(c,line,2.4,true)
+     remember(c,story('fegyvert fogott rám',-2))
+     for(const b of visible)if(b!==c&&dist(b,c)<6&&facing(b,c)>0&&g.clear(b,c)){
+      if(b.age<18)shelter(b)
+      else{alarm(b);b.line='Watch out! A weapon!';b.since=w.time}
+     }
+    }
+   }else c.exposure=0
+   if(c.hands&&(!armed||w.time>=c.hands)){
+    c.hands=0
+    if(armed)alarm(c)
+    else call(c,'Okay. We can talk now.',2)
+   }
+  }
+  if(armed||g.speaker()||g.t<(g.nextHello||0)||g.t<.65)return
+  const c=visible.filter(c=>c.age>=18&&dist(c,p)<5.5&&facing(p,c)>.36&&facing(c,p)>-.1&&!(c.panicUntil>w.time||c.greeted>w.time||c.stopped>w.time)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+  if(!c)return
+  const line=c.hp<65?'Help me! I am hurt.':c.mournUntil>w.time?'I miss '+c.mourning+'.':c.trust<0?'I heard about you. Stay back!':c.trust>1?'Good to see you! Want some tea?':c.dispute!=null?'Can you help me? I had a fight.':c.job===0?'Hi! Dinner is '+price()+' credits. Want some?':'Hey! Can we talk?'
+  call(c,line,5);c.greeted=w.time+65;g.nextHello=g.t+14
+ }
+ function death(c){
+  c.dead=day();c.fell=w.time;c.hands=0;c.walk=false;c.dance=false
+  if(c.dispute!=null&&person(c.dispute))person(c.dispute).dispute=null
+  const loss=story('megölte őt: '+c.name,-3)
+  for(const b of living()){
+   if(b.age<18){if(dist(c,b)<12)shelter(b);continue}
+   if(dist(b,c)<14&&g.clear(c,b)&&facing(b,c)>-.15){remember(b,loss);alarm(b)}
+   if(b.mate===c.id||b.parents.includes(c.id)||c.parents.includes(b.id)){
+    b.mourning=c.name;b.mournUntil=w.time+288
+    if(b.mate===c.id){b.mate=null;b.due=null}
+   }
+  }
+  c.mate=null;c.due=null
+  log(c.name+' meghalt a támadásban. A környék gyászol.')
+  g.say(c.name+' meghalt',2)
+ }
+ g.injure=(c,amount,at,kind)=>{
+  if(c.dead||c.age<18)return
+  const side=(at.x-c.x)*cos(c.a)-(at.z-c.z)*sin(c.a)
+  const part=at.y<.8?(side<0?'legL':'legR'):at.y<1.6&&Math.abs(side)>.28?(side<0?'armL':'armR'):'body'
+  const shock=kind===5
+  c.hp=Math.max(0,c.hp-amount);g.hit=.14;c.hands=0;c.lookUntil=0;c.exposure=0
+  alarm(c);c.stopped=w.time+(shock?1.8:.22)
+  if(!(c.hurtUntil>w.time)){
+   remember(c,story('megtámadott',-3));c.hurtUntil=w.time+12
+   call(c,'Help! I am hit!',1.2,true)
+  }
+  if(g.blood&&!shock){
+   const drop=(limb,y)=>g.debris.push({x:at.x,y,z:at.z,vx:random()*4-2,vy:1+random()*3,vz:random()*4-2,life:limb?10:1.6,limb})
+   for(let i=0;i<9;i++)drop(false,at.y)
+   const limb=kind===4&&amount>=65?(side<0?'armL':'armR'):part
+   if(limb!=='body'&&[1,2,4].includes(kind)&&!c[limb]){
+    c[limb]=true;drop(limb,at.y)
+   }
+   if(g.debris.length>125)g.debris.splice(0,g.debris.length-125)
+   g.stains.push({x:c.x,z:c.z,size:c.hp?.28:.9,life:26})
+   if(g.stains.length>52)g.stains.shift()
+  }
+  if(!c.hp)death(c)
+ }
+ g.mend=c=>{
+  if(!c||c.dead||c.age<18||c.hp>=100||!nearby(c,3.5)||!g.med)return false
+  g.med--;c.hp=Math.min(100,c.hp+45);c.stopped=0;c.panicUntil=0
+  remember(c,story('ellátta a sebeimet',1));call(c,'Thanks for helping me.',2);return true
+ }
+ g.tickEffects=dt=>{
+  g.debris=g.debris.filter(o=>{
+   o.vy-=dt*10;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y+=o.vy*dt
+   if(o.y<.055){o.y=.055;o.vx=o.vz=o.vy=0;if(!o.limb)o.life=Math.min(o.life,.14)}
+   return (o.life-=dt)>0
+  })
+  g.stains=g.stains.filter(o=>(o.life-=dt)>0)
+ }
  g.witness=(where,radius,line,delta)=>{
   if(delta<0&&w.time<(w.nextAlarm||0))return
-  const nearby=living().filter(c=>c.age>=6&&dist(c,where)<radius&&g.clear(where,c))
+  for(const c of living())if(c.age<18&&dist(c,where)<radius)shelter(c)
+  const nearby=living().filter(c=>c.age>=18&&dist(c,where)<radius&&g.clear(where,c))
   if(!nearby.length)return
   const event=story(line,delta)
   for(const c of nearby){
    remember(c,event)
-   if(delta<0){c.until=0;c.panicUntil=w.time+(c.trait==='óvatos'?22:10);c.line='Futás!';c.since=w.time}
+   if(delta<0){c.hands=0;c.lookUntil=0;c.until=0;c.panicUntil=w.time+(c.trait==='óvatos'?22:10);c.line='Run!';c.since=w.time}
   }
   if(delta<0){w.nextAlarm=w.time+9;g.say('Szemtanúk · '+nearby.length+'  /  '+nearby[0].name,2)}
  }
@@ -1316,42 +1441,43 @@ function settle(g,raw){
   const delta=m.delta<0?(b.trait==='kíváncsi'?0:-1):1
   const line=m.line==='vacsorát adott nekem'?'megosztotta a vacsoráját vele: '+a.name:m.line==='támogatta a tervemet'?'segített neki: '+a.name:m.line
   remember(b,{...m,line,via:a.name,hop:m.hop+1,delta})
-  a.line=(m.hop?'Úgy hallottam, az idegen ':'Láttam, hogy az idegen ')+m.line+'.'
-  b.line=delta===0?'Majd megkérdezem tőle.':delta<0?'Akkor jobb, ha elkerülöm.':'Jó tudni, hogy számíthatunk rá.'
+  const news=m.line.includes('fegyvert')?'pointed a gun at someone':m.line.includes('megölte')?'killed someone':m.line.includes('vacsor')?'shared some food':m.delta<0?'hurt someone':'helped a friend'
+  a.line=(m.hop?'I heard the stranger ':'I saw it. The stranger ')+news+'.'
+  b.line=delta===0?'I will ask.':delta<0?'I will stay away.':'Good. We need friends.'
   return true
  }
  g.socialChoice=(c,choice)=>{
-  if(c.age<18)return 'Most nem érek rá.'
+  if(c.age<18)return 'I am busy.'
   if(choice==='apology'){
-   if(!c.mem.some(m=>m.delta<0)||c.apology===day())return 'Hagyjuk most ezt.'
+   if(!c.mem.some(m=>m.delta<0)||c.apology===day())return 'Let it go.'
    c.apology=day();c.panicUntil=0
    remember(c,{...story('bocsánatot kért',1),private:true})
-   return c.trust<0?'Idő kell, hogy megint bízzak benned.':'Rendben, kezdjük újra.'
+   return c.trust<0?'I need time.':'Okay. Let us start again.'
   }
   if(choice==='fund'){
-   if(c.fund>=30)return 'Már összegyűlt a pénz!'
-   if(w.credits<10)return 'Ehhez tíz kredit kell.'
-   if(c.donation===day())return 'Ma már segítettél. Köszönöm!'
+   if(c.fund>=30)return 'I have enough now!'
+   if(w.credits<10)return 'I need ten credits.'
+   if(c.donation===day())return 'You helped me today. Thanks!'
    c.donation=day();w.credits-=10;c.fund+=10
    remember(c,story('támogatta a tervemet',1))
    if(c.fund===30){
     log(c.name+' összegyűjtötte az indulótőkét. Terv: '+c.goal+'.')
     w.stock=Math.min(48,w.stock+6)
-    return 'Megvan az indulótőke! Hat adag vacsorát felajánlottam a piacnak.'
+    return 'I have enough! I gave six meals to the market.'
    }
-   return 'Köszönöm! Már '+c.fund+' kreditem van a harmincból.'
+   return 'Thanks! I have '+c.fund+' credits. I need thirty.'
   }
   if(choice==='peace'){
    const other=person(c.dispute)
-   if(!other||other.dead)return 'Most nincs kivel kibékülnöm.'
-   if(c.trust<2)return 'Még nem ismerlek eléggé ahhoz, hogy beleszólj.'
+   if(!other||other.dead)return 'We are fine.'
+   if(c.trust<2)return 'I do not know you well enough.'
    c.dispute=other.dispute=null;c.friends[other.id]=other.friends[c.id]=3
    const event=story('kibékített két szomszédot',1)
    remember(c,event);remember(other,event);log(c.name+' és '+other.name+' kibékültek.')
-   return 'Beszéltem vele. Elástuk a csatabárdot.'
+   return 'We talked. We are friends again.'
   }
   if(choice==='secret'){
-   if(c.trust<3)return 'Ilyesmit csak a barátaimnak mondok el.'
+   if(c.trust<3)return 'I only tell my friends.'
    c.confided=true;return c.secret
   }
   return c.mem.slice(0,3).map(m=>m.day+'. nap · '+(m.via?m.via+' mesélte':'Saját emlék')+' · '+m.line).join('\n')||'Még nem hallottam rólad.'
@@ -1393,6 +1519,7 @@ function settle(g,raw){
  function destination(c){
   const h=Math.floor((w.time+288-(c.id%6)*1.45)/12)%24
   if(c.panicUntil>w.time)return c.home
+  if(c.hp<65)return 2
   if(c.until>w.time)return c.order
   if(h<6||h>=23)return c.home
   if(c.age<6)return c.home
@@ -1407,17 +1534,22 @@ function settle(g,raw){
   return 4
  }
  function walk(c,dt){
+  if(c.hiddenUntil>w.time||c.hands>w.time||c.stopped>w.time||(c.lookUntil>w.time&&!(c.panicUntil>w.time))){
+   c.walk=c.dance=c.here=false;c.a=Math.atan2(p.x-c.x,p.z-c.z);return
+  }
+  if(c.hands&&c.hands<=w.time){c.hands=0;alarm(c)}
   const dest=destination(c),site=dest===-1?p:sites[dest]
   const goal=dest===-1?p:{x:site.x+(c.id%5-2),z:site.z+(Math.floor(c.id/5)%5-2)}
   c.dest=dest
   const k=key(c.x,c.z),j=field(goal)?.[k]
   c.walk=j!=null&&j>=0&&j!==k&&(dest!==-1||dist(c,p)>1.9)
   c.here=dest>=0&&dist(c,site)<3.35
+  if(c.here&&dest===2&&c.hp<100)c.hp=Math.min(100,c.hp+dt*4)
   c.dance=c.here&&dest===3&&hour()>=18
   if(c.walk){
    // Finish the current grid edge before turning at a corner.
    if(!c.step||dist(c,c.step)<.01)c.step={x:j%63-31,z:Math.floor(j/63)}
-   const a=Math.atan2(c.step.x-c.x,c.step.z-c.z),m=Math.min(dist(c,c.step),dt*(c.panicUntil>w.time?4.6:dest===-1?4:2.55))
+   const a=Math.atan2(c.step.x-c.x,c.step.z-c.z),m=Math.min(dist(c,c.step),dt*(c.legL||c.legR?.55:1)*(c.panicUntil>w.time?4.6:dest===-1?4:2.55))
    c.a=a;c.x+=sin(a)*m;c.z+=cos(a)*m
   }else{
    c.step=null
@@ -1451,23 +1583,23 @@ function settle(g,raw){
   const n=(a.friends[b.id]||0)+1
   a.friends[b.id]=b.friends[a.id]=n
   const exchange=[
-   ['Maradt még valami a standon?',w.stock?'Igen, egy adag most '+price()+' kredit.':'Mára minden elfogyott.'],
-   ['Megint túlóráztál?','Igen. A fél műhely beázott.'],
-   ['Hogy van a szomszédod?','Jobban. Holnap hazajöhet.'],
-   ['Még egy számot?','Csak ha te is táncolsz!'],
-   ['Kérsz még egy teát?','Jöhet, de most én fizetek.'],
-   ['Megeredtek a palánták?','Igen, még a lila is!']
-  ][a.dest]||['Holnap találkozunk?','Persze. A teaháznál várlak.']
+   ['Do you have any food?',w.stock?'Yes. It costs '+price()+' credits.':'Sorry, we sold it all.'],
+   ['Did you work late?','Yes. The roof still leaks.'],
+   ['How is your friend?','Better. He can go home soon.'],
+   ['One more song?','Only if you dance with me!'],
+   ['More tea?','Yes. Let me pay this time.'],
+   ['Are the flowers growing?','Yes, even the purple ones!']
+  ][a.dest]||['See you tomorrow?','Sure. Meet me at the tea shop.']
   if(a.age>=18&&b.age>=18&&dist(a,p)<11&&a.until<=w.time&&b.until<=w.time)g.pair={a,b,time:w.time}
-  const lines=n%3===0?['Hallottad már a hírt?',w.log.find(l=>/elhunyt|megszületett|összeköltöztek/.test(l))?.split('  ')[1]||'Azt, hogy este élőzene lesz?']:n%3===2?['Hogy vagy, '+b.name+'?',b.mate!=null?'Jól! '+person(b.mate)?.name+' is üdvözöl.':b.cash<10?'Hó végéig már csak '+b.cash+' kreditem maradt.':'Ma végre kialudtam magam.']:exchange
+  const lines=n%3===0?['Any plans tonight?','There is music at the club.']:n%3===2?['How are you, '+b.name+'?',b.mate!=null?'Good! '+person(b.mate)?.name+' says hi.':b.cash<10?'I only have '+b.cash+' credits left.':'I slept well for once.']:exchange
   a.line=lines[0];b.line=lines[1];a.since=w.time;b.since=w.time+2.4
   if(a.dispute===b.id){
-   a.line='Még mindig tartozol a műszak árával!';b.line='Azt mondtad, te vállalod!'
+   a.line='You still owe me money!';b.line='You said you would pay!'
    g.pair=null;return
   }
   if(n===4&&a.age>=18&&b.age>=18&&a.mate!==b.id&&a.dispute==null&&b.dispute==null&&[a,b].some(c=>c.trait==='lobbanékony')){
    a.dispute=b.id;b.dispute=a.id;log(a.name+' és '+b.name+' összevesztek egy műszak miatt.')
-   a.line='Én dolgoztam helyetted!';b.line='Én meg már kifizettelek!';g.pair=null;return
+   a.line='I did your work!';b.line='I paid you!';g.pair=null;return
   }
   if(g.gossip(a,b))g.pair=null
   else if(g.gossip(b,a)){b.since=w.time;a.since=w.time+2.4;g.pair=null}
@@ -1491,7 +1623,7 @@ function settle(g,raw){
     const seller=arrived.find(s=>!s.job&&s.age>=18)
     if(seller){
      const cost=price();c.cash-=cost;seller.cash+=cost;w.stock--;c.bought=day()
-     c.line='Köszönöm, itt a '+cost+' kredit!';c.since=w.time
+     c.line='Thanks! Here are '+cost+' credits.';c.since=w.time
      if(!w.lastSale||w.time-w.lastSale>12){log(c.name+' vacsorát vett. Eladó: '+seller.name+' · '+cost+' ₡');w.lastSale=w.time}
     }
    }
@@ -1510,9 +1642,9 @@ function settle(g,raw){
   }
  }
  g.describe=c=>c.age<18?'gyerek':c.age>=68?'nyugdíjas':jobs[c.job]
- g.activity=c=>c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':c.dest>=6?'otthon':c.paid===day()&&c.dest===c.job&&hour()<15?'dolgozik':['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
+ g.activity=c=>c.hands>w.time?'feltartotta a kezét':c.mournUntil>w.time?'gyászol':c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':c.dest>=6?'otthon':c.paid===day()&&c.dest===c.job&&hour()<15?'dolgozik':['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
  const focus=c=>dist(p,c)-2*cos(Math.atan2(c.x-p.x,c.z-p.z)-p.a)
- g.neighbor=()=>living().filter(c=>c.age>=6&&dist(c,p)<3.4&&g.clear(p,c)).sort((a,b)=>focus(a)-focus(b))[0]
+ g.neighbor=()=>living().filter(c=>c.age>=6&&!(c.hiddenUntil>w.time)&&dist(c,p)<3.4&&g.clear(p,c)).sort((a,b)=>focus(a)-focus(b))[0]
  g.drill=()=>{
   if(g.actors.some(o=>o.hp>0)){g.actors=[];g.say('Drónpróba vége');return}
   g.actors=[]
@@ -1537,12 +1669,22 @@ function settle(g,raw){
   }
  }
  g.townAction=k=>{
+  if(k==='KeyK'){
+   g.blood=w.blood=!g.blood;g.debris=[];g.stains=[]
+   g.say(g.blood?'Véres effektek bekapcsolva':'Véres effektek kikapcsolva');return true
+  }
+  if(k==='KeyH'){
+   const c=g.neighbor()
+   if(!g.mend(c))g.say(g.med?'Menj közelebb egy sérülthöz!':'Elfogyott a kötszer.')
+   return true
+  }
   if(k==='KeyY'){g.strikes=0;g.drill();return true}
   if(k==='KeyL'){g.holstered=!g.holstered;g.say(g.holstered?'Fegyver eltéve':'Fegyver kézben');return true}
   if(k==='Digit1'||k==='Digit2')g.holstered=false
   if(k==='KeyJ'||k==='Tab'){g.mode=k==='Tab'?'atlas':'gazette';return true}
   if(k==='KeyE'){
-   const c=g.neighbor()
+   const c=g.speaker()||g.neighbor()
+   if(c&&(c.hands>w.time||c.panicUntil>w.time)){g.say('Előbb tedd el a fegyvert, és várj egy kicsit!');return true}
    if(c){g.guest=c;g.mode='visit'}else g.say('Menj közelebb egy lakóhoz!')
    return true
   }
@@ -1555,7 +1697,8 @@ function settle(g,raw){
     else{const cost=price();seller.cash+=cost;w.credits-=cost;w.stock--;w.bag++;g.say(seller.name+' · Vacsora a táskádban · E: megkínálás')}
    }else if(site.i===1){
     g.advanceTown(36);w.credits+=18;log('Besegítettél a műhelyben. +18 ₡');g.say('Három óra munka · +18 ₡')
-   }else{g.advanceTown(site.i>=6?72:12);g.say(site.i>=6?'Hat órát pihentél.':'Eltelt egy óra.')}
+   }else if(site.i===2){g.med=2;g.say('A klinikán feltöltötted a kötszerkészleted.')}
+   else{g.advanceTown(site.i>=6?72:12);g.say(site.i>=6?'Hat órát pihentél.':'Eltelt egy óra.')}
    return true
   }
   return ['KeyF','KeyT','KeyB','KeyQ'].includes(k)
@@ -1569,25 +1712,32 @@ function settle(g,raw){
  }
  g.outing=(pair,action,speech)=>{
   const {a,b,time}=pair
-  if(a.dead||b.dead||w.time-time>7||a.until>w.time||b.until>w.time||dist(a,b)>4)return false
+  if(a.dead||b.dead||a.lookUntil>w.time||b.lookUntil>w.time||a.panicUntil>w.time||b.panicUntil>w.time||w.time-time>7||a.until>w.time||b.until>w.time||dist(a,b)>4)return false
   a.line=speech.slice(0,115);a.since=w.time;b.since=w.time+3
   const place={tea:4,club:3}[action]
   if(place&&a.dest!==place&&a.friends[b.id]>=2&&hour()>=15&&hour()<22){
    for(const c of [a,b]){c.order=place;c.until=w.time+36;c.step=null}
-   b.line='Benne vagyok, induljunk!'
+   b.line='Sure! Let us go!'
    log(a.name+' és '+b.name+' közös programja · '+sites[place].name)
-  }else b.line=place?'Most inkább itt maradnék.':'Gyere, mesélj még!'
+  }else b.line=place?'I want to stay here.':'Tell me more!'
   return true
  }
  g.offer=c=>{
   if(c.age<2||!w.bag||c.gift===day())return false
   w.bag--;c.gift=day();remember(c,story("vacsorát adott nekem",1));log('Megosztottad a vacsorádat vele: '+c.name+'.');return true
  }
- g.save=()=>JSON.stringify({...w,pos:{x:p.x,z:p.z,a:p.a,fps:g.fps}})
+ g.save=()=>JSON.stringify({...w,bandages:g.med,pos:{x:p.x,z:p.z,a:p.a,fps:g.fps}})
  g.advanceTown(.01)
  return g
 }
 function drawTown(r,g){
+ if(g.blood){
+  for(const s of g.stains)r.box(s.x,.042,s.z,s.size,.012,s.size*.76,0x8c0924,s.x)
+  for(const o of g.debris){
+   if(o.limb)r.box(o.x,o.y+.05,o.z,.19,.18,.62,0x852435,o.life*3)
+   else r.orb(o.x,o.y,o.z,.032,0xbc0520)
+  }
+ }
  const w=g.town
  for(const s of g.sites){
   const color=[gold,ice,0x83ffae,pink,0xff8844,0x76ec9c,0x9284ff,0x9284ff][s.i]
@@ -1619,10 +1769,17 @@ function drawTown(r,g){
   }
  }
  for(const c of w.folk){
-  if(c.dead||dist(c,g.p)>46)continue
+  if(c.hiddenUntil>w.time||dist(c,g.p)>46)continue
+  if(c.dead){
+   if(w.time-c.fell<25){
+    r.box(c.x,.2,c.z,.56,.37,1.52,0x38283b,c.a)
+    r.box(c.x+.88*sin(c.a),.2,c.z+.88*cos(c.a),.39,.38,.38,0x19152b,c.a)
+   }
+   continue
+  }
   const scale=c.age<18?.42+.027*c.age:1
   const bob=c.dance?.12*Math.abs(sin(w.time*6+c.id)):0
-  human(r,{...c,npc:true,scale,y:bob,coat:[0x873953,0x26416b,0x27635f,0x553177,0x8c4a31,0x364459][c.job]},g.t+c.id)
+  human(r,{...c,injury:g.blood,raised:c.hands>w.time,npc:true,scale,y:bob,coat:[0x873953,0x26416b,0x27635f,0x553177,0x8c4a31,0x364459][c.job]},g.t+c.id)
  }
 }
 function draw(r,g){
