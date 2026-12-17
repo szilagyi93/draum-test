@@ -56,9 +56,10 @@ let saved='',started=false,saveError=false,saveAt=0,planning=null
 try{saved=localStorage.getItem(saveKey)||''}catch{saveError=true}
 // Speak local English voices only. Do not send dialogue to remote voice services.
 const synth=window.speechSynthesis
-let voices=[],voiceOn=true,nextStreetVoice=0,voiceFault=false
+let voices=[],localVoices=[],voiceOn=true,nextStreetVoice=0,voiceFault=false
 function refreshVoices(){
- voices=(synth?.getVoices()||[]).filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang))
+ localVoices=(synth?.getVoices()||[]).filter(v=>v.localService)
+ voices=localVoices.filter(v=>/^en([-_]|$)/i.test(v.lang))
 }
 refreshVoices()
 synth?.addEventListener?.('voiceschanged',refreshVoices)
@@ -85,18 +86,19 @@ async function speak(c,line,priority=false){
   clearTimeout(job.timer)
   const src=job.source=audio.createBufferSource(),amp=audio.createGain()
   src.buffer=buf;src.playbackRate.value=.97+.018*(c.id%5)
-  amp.gain.value=priority?1.12:.72
+  amp.gain.value=priority?1.28:1.02
   src.connect(amp);amp.connect(audio.destination);src.onended=done;src.start()
   voicePath='WINDOWS · EN';voiceFault=false
  }catch{
   clearTimeout(job.timer)
   if(speechJob!==job)return
   refreshVoices()
-  if(!voices.length||typeof SpeechSynthesisUtterance==='undefined')return failed()
+  const choices=voices.length?voices:localVoices
+  if(!choices.length||typeof SpeechSynthesisUtterance==='undefined')return failed()
   const u=new SpeechSynthesisUtterance(line)
-  u.voice=voices[c.id%voices.length];u.lang=u.voice.lang
-  u.rate=.88;u.pitch=.92+.05*(c.id%4);u.volume=priority?1:.75
-  u.onstart=()=>{clearTimeout(job.timer);voicePath='BÖNGÉSZŐ · EN';voiceFault=false}
+  u.voice=choices[c.id%choices.length];u.lang=u.voice.lang||'en-US'
+  u.rate=.88;u.pitch=.92+.05*(c.id%4);u.volume=priority?1:.82
+  u.onstart=()=>{clearTimeout(job.timer);voicePath='BÖNGÉSZŐ · '+u.voice.lang;voiceFault=false}
   u.onerror=failed;u.onend=done
   job.timer=setTimeout(failed,2500)
   try{synth.speak(u)}catch{failed()}
@@ -229,6 +231,13 @@ function updateMic(){
  mic.c.lookUntil=g.town.time+.3;g.nextHello=g.t+3
 }
 const townKey='plasma.kodpiac.v2'
+async function restartTown(){
+ if(!confirm('Új várost indítasz? Minden lakó, kapcsolat, hír és építkezés törlődik.'))return
+ pending?.abort();pending=null;chatter?.abort();cancelMic();stopSpeech()
+ try{localStorage.removeItem(townKey)}catch{saveError=true}
+ const fresh=settle(createGame());g=fresh;g.noise=noise;started=true
+ resume();g.say('ÚJ KÖDPIAC · 48 lakó · 3 szint',4);checkpoint()
+}
 let chatter=null,nextChat=0,labels=null
 const escapeHTML=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function enterTown(){
@@ -258,7 +267,7 @@ async function initiate(){
  if(!c||!model||addr.danger||addr.asked||chatter||pending||g.t<nextChat||addr.end-g.town.time<3||!g.holstered)return
  addr.asked=true
  const ctrl=new AbortController(),world=g
- chatter=ctrl;nextChat=g.t+24
+ chatter=ctrl;nextChat=g.t+12
  const timer=setTimeout(()=>ctrl.abort(),3900)
  try{
   const v=await requestTown(c,'A járókelő éppen feléd fordult.',ctrl,null,true)
@@ -272,7 +281,7 @@ async function overhear(){
  const pair=g.pair
  if(!model||!pair||chatter||pending||g.t<nextChat||g.town.time-pair.time>2)return
  const ctrl=new AbortController(),world=g
- chatter=ctrl;nextChat=g.t+24;g.pair=null
+ chatter=ctrl;nextChat=g.t+12;g.pair=null
  const timer=setTimeout(()=>ctrl.abort(),6000)
  try{
   const v=await requestTown(pair.a,'Szólj a szomszédodhoz.',ctrl,pair.b)
@@ -285,7 +294,7 @@ function townPanel(card){
  const button=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;card.append(b)}
  const title=name=>'<small>KÖDPIAC   /   '+g.clock()+'   /   '+g.residents().length+' LAKÓ</small><h2>'+name+'</h2>'
  if(g.mode==='pause'){
-  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program / lift<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; 6 · gravitációs lökés<br>7 · villámlánc &nbsp; 8 · időzár &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang &nbsp; U · zene<br>I · hangpróba &nbsp; F · egy mondat &nbsp; T nyomva · mikrofon (12 mp) &nbsp; B · HU / EN bemenet<br>N · angol beszéd &nbsp; H · sérült ellátása &nbsp; K · véres effektek<br>A felnőttek megsérülhetnek és végleg meghalhatnak. A drónpróbán is figyelj a járókelőkre. A piac délután telik meg, a klub este hatkor nyit.</p>'
+  card.innerHTML=title('Szabad barangolás')+'<p>Q · visszhangszkenner · felderíti a közeli felnőtteket &nbsp; X · fáziskitörés<br>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program / lift<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; 6 · gravitációs lökés<br>7 · villámlánc &nbsp; 8 · időzár &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang &nbsp; U · zene<br>I · hangpróba &nbsp; F · egy mondat &nbsp; T nyomva · mikrofon (12 mp) &nbsp; B · HU / EN bemenet<br>N · angol beszéd &nbsp; H · sérült ellátása &nbsp; K · véres effektek<br>A felnőttek megsérülhetnek és végleg meghalhatnak. A drónpróbán is figyelj a járókelőkre. A piac délután telik meg, a klub este hatkor nyit.</p>'
  }else if(g.mode==='atlas'){
   const dot=(o,r,col)=>'<circle cx="'+(o.x+32)+'" cy="'+(70-o.z)+'" r="'+r+'" fill="'+col+'"/>'
   let svg='<svg style="width:29cqw;background:#080e21" viewBox="-3 0 70 73">'
@@ -334,13 +343,14 @@ function townPanel(card){
   }
   if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['TETŐKERT','garden'],['JÁTÉKTEREM','arcade'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)reply(g.invite(c,order)?'Okay!':'I do not know you well enough.')})
  }
+ if(g.mode==='pause')button('ÚJ VÁROS',restartTown)
  button('VISSZA',exit)
 }
 function townHud(){
  const w=g.town,p=g.p,speaker=g.speaker(),c=speaker||g.neighbor(),s=g.sites.find(o=>dist(o,p)<4)
- $('task').innerHTML='<em>'+g.levelNames[p.level].toUpperCase()+' &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().filter(o=>o.level===p.level).length+' / '+g.residents().length+' lakó &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
+ $('task').innerHTML='<em>'+g.levelNames[p.level].toUpperCase()+' &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().filter(o=>o.level===p.level).length+' / '+g.residents().length+' lakó'+(w.events.find(e=>e.day===Math.floor(w.time/288)+1&&e.level===p.level)?' · '+w.events.find(e=>e.day===Math.floor(w.time/288)+1&&e.level===p.level).name:'')+' &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
  if(!mic)streetVoice(speaker)
- $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK   /   N · '+(!voiceOn?'NÉMA':muted?'NÉMÍTVA · M':voicePath)
+ $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK   /   Q · SZKENNER   /   X · KITÖRÉS   /   N · '+(!voiceOn?'NÉMA':muted?'NÉMÍTVA · M':voicePath)
  $('kits').textContent='TAB · TÉRKÉP    P · IRÁNYÍTÁS'
  $('health').style.display='none';$('marker').style.display='none'
  $('gun').textContent=g.holstered?'0–8 · FEGYVEREK   /   Y · DRÓNPRÓBA':g.weaponName()+'   /   '+(g.reload?'TÖLTÉS':g.counter())
