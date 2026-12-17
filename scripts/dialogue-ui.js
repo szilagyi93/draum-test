@@ -282,16 +282,21 @@ export class DialogueUI extends Node3D {
       this.toggleMic();
     }
     if (!this.active) {
-      // open a conversation with the nearest citizen
+      const npc = this._nearestNpc();
+      const district = this.tree.find('Megacity');
+      const passerby = npc ? null : district?.nearby(this.tree.find('Player')?.position);
       if (Input.isActionJustPressed('talk')) {
-        const npc = this._nearestNpc();
         if (npc) {
           this.startConversation(npc);
           return;
         }
+        if (passerby) district.greet(passerby);
       }
-      // "identify by name": show who is close enough to talk to
-      this._setFocus(this._nearestNpc());
+      this._setFocus(npc);
+      if (passerby && this._focusEl) {
+        this._focusEl.textContent = 'F · Megszólítás  /  ' + passerby.name;
+        this._focusEl.style.display = 'block';
+      }
       return;
     }
     this._setFocus(null);

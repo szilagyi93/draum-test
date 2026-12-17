@@ -1,3 +1,5 @@
+import { blocks, HALF, walls } from '../scripts/district.js';
+import { Megacity } from '../scripts/megacity.js';
 // Plasma City: a compact cyberpunk neighbourhood. Street along X, buildings on both sides,
 // rooftops reached by external stairs and a ramp. All models are skap assets in assets/.
 import {
@@ -125,6 +127,9 @@ export default node(Node3D, { name: 'Main' }, [
   courier('NightCab', -1, '#ff408a'),
   courier('MedEvac', -1, '#48ffce'),
   node(Quality, { name: 'Quality' }),
+  node(Megacity, { name: 'Megacity' }),
+  ...blocks.map((b, i) => solid('Block' + i, [b.x, 0, b.z],
+    walls(b).map(([x, y, z, w, h, d]) => [[w, h, d], [x, y, z * b.front]]))),
   node(Skyline, { name: 'Skyline' }),
   node(WorldEnvironment, {
     name: 'World',
@@ -159,24 +164,24 @@ export default node(Node3D, { name: 'Main' }, [
 
   // ---- ground, street, sidewalks -------------------------------------------
   node(StaticBody3D, { name: 'Ground', position: [0, -0.5, 0] }, [
-    node(CollisionShape3D, { shape: 'box', size: [86, 1, 86] }),
+    node(CollisionShape3D, { shape: 'box', size: [2 * HALF + 2, 1, 2 * HALF + 2] }),
     node(MeshInstance3D, {
-      mesh: { shape: 'box', size: [86, 1, 86] },
+      mesh: { shape: 'box', size: [2 * HALF + 2, 1, 2 * HALF + 2] },
       material: { color: '#14161d', roughness: 0.55 },
       shader: 'shaders/wet-street.shader.js',
       params: { puddles: 0.6, shine: 0.07 },
     }),
   ]),
   node(StaticBody3D, { name: 'SidewalkN', position: [0, 0, -6] }, [
-    node(CollisionShape3D, { shape: 'box', size: [80, 0.3, 3] }),
-    slab([80, 0.3, 3], [0, 0, 0], MAT.concrete),
+    node(CollisionShape3D, { shape: 'box', size: [152, 0.3, 3] }),
+    slab([152, 0.3, 3], [0, 0, 0], MAT.concrete),
   ]),
   node(StaticBody3D, { name: 'SidewalkS', position: [0, 0, 6] }, [
-    node(CollisionShape3D, { shape: 'box', size: [80, 0.3, 3] }),
-    slab([80, 0.3, 3], [0, 0, 0], MAT.concrete),
+    node(CollisionShape3D, { shape: 'box', size: [152, 0.3, 3] }),
+    slab([152, 0.3, 3], [0, 0, 0], MAT.concrete),
   ]),
-  lightStrip([80, 0.06, 0.12], [0, 0.17, -4.55], '#19d3ff', 1.2),
-  lightStrip([80, 0.06, 0.12], [0, 0.17, 4.55], '#19d3ff', 1.2),
+  lightStrip([152, 0.06, 0.12], [0, 0.17, -4.55], '#19d3ff', 1.2),
+  lightStrip([152, 0.06, 0.12], [0, 0.17, 4.55], '#19d3ff', 1.2),
   ...[-3.2, -1.6, 0, 1.6, 3.2].map((z) =>
     slab([2.2, 0.02, 0.4], [0, 0.012, z], { color: '#5d7480', emissive: '#4a6472', emissiveIntensity: 0.18, roughness: 0.6 }),
   ),
@@ -185,10 +190,10 @@ export default node(Node3D, { name: 'Main' }, [
 
   // district boundary walls
   ...[
-    ['WallN', [0, 1.5, -42], [85, 3, 1]],
-    ['WallS', [0, 1.5, 42], [85, 3, 1]],
-    ['WallW', [-42, 1.5, 0], [1, 3, 85]],
-    ['WallE', [42, 1.5, 0], [1, 3, 85]],
+    ['WallN', [0, 1.5, -HALF], [2 * HALF + 1, 3, 1]],
+    ['WallS', [0, 1.5, HALF], [2 * HALF + 1, 3, 1]],
+    ['WallW', [-HALF, 1.5, 0], [1, 3, 2 * HALF + 1]],
+    ['WallE', [HALF, 1.5, 0], [1, 3, 2 * HALF + 1]],
   ].map(([name, position, size]) =>
     node(StaticBody3D, { name, position }, [
       node(CollisionShape3D, { shape: 'box', size }),

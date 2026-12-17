@@ -1,3 +1,4 @@
+import { places } from '../district.js';
 // Plasma City — semantic location registry.
 //
 // Pure module. Maps meaningful places to ACTUAL scene coordinates (metres, the
@@ -10,6 +11,7 @@
 // description the model may use. Coordinates are read off main.scene.js.
 
 export const LOCATIONS = {
+  ...places,
   // --- street network ---------------------------------------------------
   street_west: {
     name: 'West Street', pos: [-24, 0.8, 0], level: 0, indoor: false, accessible: true,

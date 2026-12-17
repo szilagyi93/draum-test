@@ -29,12 +29,12 @@ export class Skyline extends Node3D {
   ready() {
     const r = mulberry(2024);
     const geos = [];
-    for (let i = 0; i < 30; i++) {
-      const a = (i / 30) * Math.PI * 2 + r() * 0.2;
-      const rad = 66 + r() * 28;
+    for (let i = 0; i < 68; i++) {
+      const a = (i / 68) * Math.PI * 2 + r() * 0.2;
+      const rad = 126 + r() * 30;
       const w = 8 + r() * 12;
       const d = 8 + r() * 12;
-      const h = 9 + r() * 22;
+      const h = 20 + r() * 56;
       const g = new THREE.BoxGeometry(w, h, d);
       g.translate(Math.cos(a) * rad, h / 2 - 1, Math.sin(a) * rad);
       geos.push(g);

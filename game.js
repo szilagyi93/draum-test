@@ -18,6 +18,7 @@ export const input = {
   quality: ['KeyQ'],
   talk: ['KeyF', 'pad:x'],
   voicemic: ['KeyV'],
+  districtMap: ['KeyM'],
   observatory: ['KeyO'],
 };
 

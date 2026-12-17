@@ -1,3 +1,4 @@
+import { HALF } from '../district.js';
 // Plasma City — geometry-aware navigation grid (pure, Iteration 6).
 //
 // A multi-surface occupancy grid DERIVED FROM THE ACTUAL COLLISION GEOMETRY:
@@ -30,7 +31,7 @@ import { WAYPOINTS } from './nav-graph.js';
 
 export const NAV_DEFAULTS = {
   cell: 0.6, // metres per column
-  half: 42, // the district block is 84 x 84 m
+  half: HALF, // matches the solid perimeter
   stepTol: 0.4, // metres of height change one step may climb (NPC stepHeight 0.4)
   vertTol: 0.7, // same-column slot link height slack
   minGap: 0.9, // a surface must be at least this far below the one above it

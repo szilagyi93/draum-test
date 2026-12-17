@@ -1,3 +1,4 @@
+import { points, links } from '../district.js';
 // Plasma City — semantic waypoint navigation graph + A*.
 //
 // Pure module (no draum/three): positions are plain [x, y, z] arrays in the same
@@ -14,6 +15,7 @@
 
 // id: [x, y, z]  (y is the standing centre height of that floor)
 export const WAYPOINTS = {
+  ...points,
   // street spine (road centre)
   street_w: [-30, 0.7, 0],
   street_w2: [-20, 0.7, 0],
@@ -113,6 +115,7 @@ export const WAYPOINTS = {
 // traversable connections (bidirectional unless prefixed 'one:').
 // Stairs/ramps are edges between the waypoints at their ends.
 export const EDGES = [
+  ...links,
   // street spine
   ['street_w', 'street_w2'], ['street_w2', 'street_c'], ['street_c', 'street_e'], ['street_e', 'street_e2'],
   // north sidewalk: door-side ties to the street + the clear kerb-lane routes

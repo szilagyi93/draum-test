@@ -1,3 +1,4 @@
+import { venues } from '../district.js';
 // Plasma City — utility-based autonomy (pure, deterministic).
 //
 // Routine behaviour never calls the model. Each NPC carries a few needs that
@@ -45,7 +46,7 @@ function distTo(pos, locId) {
 }
 
 /** Candidate "interesting" places an explore impulse can pick from. */
-const INTERESTING = ['public_garden', 'market', 'noodle_bar', 'charge_cafe_rooftop', 'helix_tower_rooftop', 'workshop_rooftop', 'street_center'];
+const INTERESTING = [...venues.map(v => v.id), 'public_garden', 'market', 'noodle_bar', 'charge_cafe_rooftop', 'helix_tower_rooftop', 'workshop_rooftop', 'street_center'];
 const CHARGERS = ['charger_west', 'charger_east'];
 
 /**

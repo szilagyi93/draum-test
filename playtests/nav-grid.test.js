@@ -82,7 +82,7 @@ async function builtGrid(t) {
 
 test('the grid is derived from collision geometry: streets, interiors, roofs', MOCK, async (t) => {
   const g = await builtGrid(t);
-  t.expect(g.cols).toBe(140); // 84 m / 0.6 m
+  t.expect(g.cols).toBe(260); // 156 m / 0.6 m
   // the street along z=0 is walkable at its centre
   const street = g.snapNode({ x: 0, y: 0.75, z: 0 });
   t.expect(!!street).toBe(true);
@@ -271,4 +271,32 @@ test('a crate thrown into the street route forces a real detour (or an honest fa
   } else {
     t.expect(false).toBe(true); // never settled: a real defect
   }
+});
+test('outer shop doors link the street and every shop floor in both directions', MOCK, async (t) => {
+  const { venues } = await import('../scripts/district.js');
+  const grid = await builtGrid(t);
+  t.expect(venues.length).toBe(12);
+  for (const shop of venues) {
+    const route = grid.findRoute({ x: 0, y: 0.75, z: 0 }, shop.id);
+    t.expect(route.found).toBe(true);
+    const [x, y, z] = route.route[route.route.length - 1];
+    t.expect(Math.hypot(x - shop.x, z - shop.z)).toBeLessThan(1);
+    t.expect(y).toBeLessThan(1);
+    t.expect(grid.findRoute({ x, y: 0.75, z }, 'street_c').found).toBe(true);
+  }
+});
+
+test('street traffic stops for a pedestrian and starts moving after they leave', async (t) => {
+  const { traffic, population, advance } = await import('../scripts/street-life.js');
+  const cars = traffic();
+  const people = population();
+  t.expect(cars.length).toBe(36);
+  t.expect(people.length).toBe(140);
+  const car = cars.find(c => c.dir === 1 && c.x === -13);
+  const pedestrian = { x: 0, y: 1, z: car.z };
+  for (let i = 0; i < 360; i++) advance(people, cars, 1 / 60, [pedestrian]);
+  t.expect(car.x).toBeLessThan(-3);
+  t.expect(car.speed).toBeLessThan(0.1);
+  for (let i = 0; i < 180; i++) advance(people, cars, 1 / 60, []);
+  t.expect(car.x).toBeGreaterThan(0);
 });
