@@ -250,7 +250,7 @@ inline float InitialSensitivity(float saved,bool migrated){
 
 struct Turf {
     int ally=-1;
-    float radio=0, heat[2]={}, betrayal=0;
+    float radio=0, heat[3]={}, betrayal=0;
     void tick(float dt){
         radio=std::max(0.f,radio-dt);
         betrayal=std::max(0.f,betrayal-dt);
@@ -319,6 +319,24 @@ struct Courier {
         if(downtime<=0) return;
         downtime=std::max(0.f,downtime-dt);
         if(downtime==0) armour=2;
+    }
+};
+
+struct Watch {
+    float alarm=0, response=0, quiet=0;
+    bool called=false;
+    void report(){
+        if(quiet<=0 && !called){ response=4; called=true; }
+        alarm=12;
+    }
+    bool step(float dt){
+        alarm=std::max(0.f,alarm-dt);
+        quiet=std::max(0.f,quiet-dt);
+        if(!called) return false;
+        response=std::max(0.f,response-dt);
+        if(response>0) return false;
+        called=false; quiet=24;
+        return true;
     }
 };
 }

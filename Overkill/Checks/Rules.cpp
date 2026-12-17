@@ -1,4 +1,5 @@
 #include "../Source/Overkill/ArenaRules.h"
+#include "../Source/Overkill/ZeroModels.h"
 #include <cassert>
 #include <cstdio>
 int main() {
@@ -153,5 +154,39 @@ int main() {
     assert(!drone.hit(100));
     drone.tick(1);
     assert(drone.armour==2 && drone.hit(65));
+    Night::Watch dispatch;
+    dispatch.report();
+    assert(!dispatch.step(3));
+    dispatch.report();
+    assert(dispatch.step(1) && !dispatch.called);
+    dispatch.report();
+    assert(!dispatch.called && !dispatch.step(25));
+    dispatch.report();
+    assert(dispatch.called && dispatch.step(4));
+    turf.provoke(2);
+    assert(turf.heat[2]==12 && turf.hunts(2,3000));
+    for(int variant=0;variant<6;variant++){
+        int triangles=0;
+        for(int part=0;part<=19;part++){
+            if(part==2 || part==16 || part==17) continue;
+            auto model=ZeroArt::sculpt(part,variant);
+            assert(!model.empty());
+            for(const auto& shell:model){
+                assert(shell.surface>=0 && shell.surface<6);
+                double volume=0;
+                for(auto face:shell.faces){
+                    auto a=face.a,b=face.b,c=face.c;
+                    double x=(b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y);
+                    double y=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);
+                    double z=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+                    assert(x*x+y*y+z*z>1e-10);
+                    volume+=a.x*x+a.y*y+a.z*z;
+                    ++triangles;
+                }
+                assert(volume>0 && std::isfinite(volume));
+            }
+        }
+        assert(triangles>1800 && triangles<15000);
+    }
     puts("OVERKILL_RULES_OK");
 }

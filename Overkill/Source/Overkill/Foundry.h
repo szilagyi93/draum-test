@@ -30,7 +30,7 @@ struct FStreetTarget {
     float Suppression=0, Peek=0;
     Night::Tactics Brain;
     Night::Windup Tell;
-    bool Sniper=false;
+    bool Sniper=false, PatrolUnit=false;
     float Lunge=0, TraceWait=0;
     FVector StrikeLine=FVector::ZeroVector;
     FVector Sidestep=FVector::ZeroVector, Watch=FVector::ZeroVector;
@@ -43,6 +43,7 @@ struct FClubProp {
     Night::Heat State;
     UStaticMeshComponent* Part=nullptr;
     bool Fuel=false;
+    bool Glass=false;
 };
 struct FClubShot {
     FVector Pos, Vel;
@@ -170,6 +171,31 @@ private:
     void UpdateRoutes(float Dt);
     void Build();
     void Equip();
+    bool Zero=true;
+    struct Walker {
+        FStreetTarget Rig;
+        FVector StopA,StopB;
+        float Phase=0, Rest=0, Panic=0;
+        bool Reverse=false;
+    };
+    struct ZeroLamp {
+        TWeakObjectPtr<class UProceduralMeshComponent> Surface;
+        int Dye;
+        bool Off;
+    };
+    TArray<ZeroLamp> ZeroGlow;
+    TArray<Walker> Locals;
+    TArray<UStaticMeshComponent*> SkyTraffic;
+    TArray<UStaticMeshComponent*> RainLines;
+    Night::Watch Dispatch;
+    float SirenWait=0, CityTime=0, Greeting=0, FriendlyCD=0;
+    bool PatrolPending=false;
+    int Nearby=-1;
+    int Witnesses=0;
+    void Sculpt(UStaticMeshComponent* Proxy,int PartId,int Variant,int Cloth,int Accent,int SkinTone,float ScaleFactor);
+    void Dress(FStreetTarget& Unit,int Variant,int Cloth,int Accent);
+    void BuildZero();
+    void StepZero(float Dt);
     bool City=true, RivalDamage=false, Spotter=false;
     Night::Turf Turf;
     Night::Mortar Mortar;

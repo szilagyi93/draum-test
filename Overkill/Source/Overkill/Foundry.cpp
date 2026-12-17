@@ -1,4 +1,6 @@
 #include "Foundry.h"
+#include "ZeroModels.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/Material.h"
@@ -30,6 +32,8 @@
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Overkill, "Overkill");
 namespace {
 using V=FVector;
+// Survives the single-player Entry map reload when choosing a district.
+int SelectedDistrict=0;
 constexpr int Aqua=0x16EBEB, Rose=0xFF174E, Amber=0xFF8A16, Lilac=0xAC47FF;
 constexpr int Steel=0x34354C, Ink=0x16162A, Silver=0x9CA8B9, Wine=0xA1071B;
 FColor ClubRGB(int C) { return FColor((C>>16)&255,(C>>8)&255,C&255); }
@@ -135,6 +139,8 @@ void AFoundryRunner::BeginPlay(){
     auto* Root=NewObject<USceneComponent>(Stage);
     Stage->SetRootComponent(Root);
     Root->RegisterComponent();
+    Zero=SelectedDistrict==0;
+    City=SelectedDistrict!=2;
     Build();
     Equip();
     if(auto* PC=Cast<APlayerController>(GetController())){
@@ -177,6 +183,8 @@ void AFoundryRunner::Build(){
         A.Part=Piece(R,P,D,C,Fuel?2:1,true,FRotator::ZeroRotator,Fuel);
         A.Fuel=Fuel; A.State.life=Fuel?36:20;
     };
+    if(Zero) BuildZero();
+    else {
     Block(V(0,0,-25),V(4200,3200,50),0x272339);
     Block(V(0,0,1170),V(4200,3200,40),Ink);
     for(int X=-20;X<=20;X++) Trim(V(X*100,0,1),V(1.6,3150,1),Steel);
@@ -230,6 +238,7 @@ void AFoundryRunner::Build(){
             Block(V(1480,S*(315+J*116),135),V(130,113,270),Ink);
             for(int Z:{70,200}) Piece(R,V(1411,S*(315+J*116),Z),V(10,94,94),Steel,1,false,FRotator::ZeroRotator,true);
         }
+    }
     }
     // Freight exchange, connected to the dance floor and both VIP balconies.
     Block(V(4300,0,-25),V(4400,3200,50),0x212B40);
@@ -342,6 +351,7 @@ void AFoundryRunner::Build(){
         for(int J:{-1,0,1}) Trim(P+V(-22,J*37,0),V(4,17,109),Ink,1,FRotator(0,0,16));
         Sign(P+V(-25,0,74),TEXT("POWER"),0xFFDD65,42);
     }
+    if(!Zero){
     // Bar graph rises behind the DJ booth. Only these narrow strips move.
     for(int J=-14;J<=14;J++){
         int Y=J*48;
@@ -363,6 +373,7 @@ void AFoundryRunner::Build(){
         }
         Sign(V(650,S*1430,926),S<0?TEXT("ION   /   RADIO"):TEXT("RAZOR   /   LIVE"),S<0?Aqua:Rose,66,S<0?90:-90);
     }
+    }
     DroneCore=Piece(R,V(0,0,410),V(100,100,100),Amber,3,false,FRotator::ZeroRotator,true);
     DroneCore->SetCollisionResponseToAllChannels(ECR_Ignore);
     DroneCore->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
@@ -378,6 +389,7 @@ void AFoundryRunner::Build(){
     DroneCore->SetVisibility(false,true);
     BuildTank();
     Contact=GetActorLocation();
+    if(Zero) return;
     Block(V(1730,0,382),V(460,1650,36),Ink);
     Trim(V(1497,0,387),V(5,1650,10),Rose,3);
     Sign(V(1490,0,550),TEXT("V O L T   /   0 9"),0xFFE9E9,133);
@@ -515,6 +527,16 @@ void AFoundryRunner::SwitchOff(int Index){
     }
 }
 void AFoundryRunner::UpdateLight(){
+    for(int I=ZeroGlow.Num()-1;I>=0;--I){
+        auto& Glow=ZeroGlow[I];
+        auto* Surface=Glow.Surface.Get();
+        if(!Surface){ ZeroGlow.RemoveAtSwap(I); continue; }
+        bool Off=Black[Night::Sector(Surface->GetComponentLocation().X)];
+        if(Glow.Off!=Off){
+            Surface->SetMaterial(3,Off?Mat(Ink,0):Mat(Glow.Dye,2));
+            Glow.Off=Off;
+        }
+    }
     for(auto* Sign:Signs) Sign->SetVisibility(!Black[Night::Sector(Sign->GetComponentLocation().X)]);
     for(int I=Neons.Num()-1;I>=0;--I){
         auto& Glow=Neons[I];
@@ -901,8 +923,8 @@ void AFoundryRunner::ClubLife(float Dt){
 void AFoundryRunner::StreetTick(float Dt,bool TriggerArc){
     const V Here=GetActorLocation();
     Turf.tick(Dt);
-    if((Delay-=Dt)<=0){
-        if(!Wave || Turf.arrivals(Left)) SpawnWave();
+    if((Delay-=Dt)<=0 || PatrolPending){
+        if(!Wave || PatrolPending || Turf.arrivals(Left)) SpawnWave();
         Delay=Left<6?3.f:6.f;
     }
     PulseWait=FMath::Max(0.f,PulseWait-Dt);
@@ -961,10 +983,18 @@ void AFoundryRunner::SpawnWave(){
     Enemies.RemoveAll([](const FStreetTarget& Unit){ return Unit.State.life<=0; });
     RouteTime=0;
     int Incoming=City?(Wave==1?12:FMath::Min(18-Enemies.Num(),Turf.arrivals(Left))):Night::WaveSize(Wave);
+    bool SendPatrol=PatrolPending;
+    if(SendPatrol){
+        PatrolPending=false;
+        int Officers=0;
+        for(const auto& Existing:Enemies) if(Existing.PatrolUnit && !Existing.Retired) ++Officers;
+        Incoming=FMath::Min(2-Officers,18-Enemies.Num());
+    }
     for(int I=0;I<Incoming;I++){
         auto& B=Enemies.AddDefaulted_GetRef();
         B.Gang=(I+I/2+Wave)%2;
         B.Kind=City?((Wave%4==0 && I==0)?2:((I+Wave)%3?1:0)):(Wave>=3 && I==0)?2:((I+Wave)%2);
+        if(SendPatrol){ B.Gang=2; B.PatrolUnit=true; B.Kind=1; }
         B.Human=B.Kind!=2 && (I+Wave)%3!=0;
         const int Tones[]={0xBA7252,0xF5AE80,0x80472F,0xD39168};
         B.Skin=Tones[(I+Wave)%4];
@@ -987,6 +1017,7 @@ void AFoundryRunner::SpawnWave(){
             const int First[]={0,1,2,3,5,6,7,10,11,16,17,22};
             Pick=Wave==1?First[I]:(GetActorLocation().X<2100?0:GetActorLocation().X<6500?5:16)+(Wave+I)%5;
         }
+        if(SendPatrol) Pick=I==0?13:3;
         bool Placed=false;
         for(int J=0;J<24;J++){
             V Candidate=SpawnPoints[(Pick+J)%24];
@@ -1001,7 +1032,7 @@ void AFoundryRunner::SpawnWave(){
         B.Sniper=B.Kind==1 && (B.Pos.Z>300 || (I+Wave)%4==1);
         B.Speed=B.Kind==0?425:B.Kind==1?277:250;
         B.Timer=.7f+I*.38f;
-        int C=City?(B.Gang?Rose:Aqua):B.Kind==2?Amber:B.Kind==1?Lilac:Rose;
+        int C=SendPatrol?0x507DFF:City?(B.Gang?Rose:Aqua):B.Kind==2?Amber:B.Kind==1?Lilac:Rose;
         auto Body=[&](V Size,int Col,int Style=0,bool Rounded=false){
             auto* P=Piece(Stage->GetRootComponent(),B.Pos,Size*(B.Kind==2?1.32:1.0),Col,Style,true,FRotator::ZeroRotator,Rounded);
             P->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -1025,7 +1056,8 @@ void AFoundryRunner::SpawnWave(){
             }
             Body(V(7,11,7),Silver);
             Body(B.Kind?V(51,11,12):V(12,6,6),Steel);
-            Detail(B,C);
+            if(Zero) Dress(B,B.PatrolUnit?2:B.Kind,B.PatrolUnit?0x30477D:B.Gang?0xA72D50:0x138388,C);
+            else Detail(B,C);
             continue;
         }
         Body(V(38,57,65),B.Kind==2?0x834421:Steel);
@@ -1042,7 +1074,8 @@ void AFoundryRunner::SpawnWave(){
         }
         Body(V(8,36,10),C,2);
         Body(V(52,13,16),Silver);
-        Detail(B,C);
+        if(Zero) Dress(B,B.PatrolUnit?2:B.Kind,B.PatrolUnit?0x30477D:B.Gang?0xA72D50:0x138388,C);
+        else Detail(B,C);
     }
     Tone(95,.65f,.7f,.13f);
 }
@@ -1182,7 +1215,7 @@ void AFoundryRunner::StepEnemies(float Dt){
         FHitResult Cover;
         bool Blocked=GetWorld()->LineTraceSingleByChannel(Cover,Eye,Eyes->GetComponentLocation(),ECC_Visibility,Q);
         bool Rush=B.Kind==0 || !B.Pieces[17];
-        const bool Street=City && !B.Retired && !Turf.hunts(B.Gang,Dist);
+        const bool Street=City && !B.Retired && !(B.PatrolUnit?(Dispatch.alarm>0 || Turf.heat[2]>0):Turf.hunts(B.Gang,Dist));
         FStreetTarget* Rival=nullptr;
         if(Street){
             double Best=2200;
@@ -1404,6 +1437,19 @@ void AFoundryRunner::StepEnemies(float Dt){
         Pose(0,0,0,113);Pose(1,3,0,165);Pose(2,B.Human?15:20,B.Human?11:0,166);Pose(3,0,0,84);
         for(int S:{-1,1}){
             int J=S<0?4:10;
+            if(Zero){
+                float Pace=S*Stride;
+                float LiftFoot=Moving?FMath::Max(0.f,S*FMath::Cos(Clock*10+B.Phase))*14.f:0.f;
+                float Punch=B.Lunge>0?1.f:0.f;
+                float Brace=Rush?0.f:1.f;
+                Pose(J,Pace*.34+LiftFoot*.45,S*13,63+LiftFoot*.45,Pace+LiftFoot);
+                Pose(J+1,Pace*.8-LiftFoot*.15,S*13,28+LiftFoot*.73,Pace-LiftFoot*1.6f);
+                Pose(J+2,Pace+7,S*13,10+LiftFoot,Pace*.23f);
+                Pose(J+3,5+Brace*6+Punch*11,S*30,123,18+Brace*18+Punch*49-S*Swing);
+                Pose(J+4,20+Brace*10+Punch*23,S*(30-Brace*6),107+Brace*8+Punch*9,39+Brace*58+Punch*48-S*Swing);
+                Pose(J+5,0,S*28,139);
+                continue;
+            }
             Pose(J,S*Stride*.34,S*16,63,-S*Stride);
             Pose(J+1,S*Stride*.8,S*16,28,-S*Stride*.4);
             Pose(J+2,S*Stride+7,S*16,10);
@@ -1411,7 +1457,7 @@ void AFoundryRunner::StepEnemies(float Dt){
             Pose(J+4,23+S*Swing*.6,S*34,107,S*Swing);
             Pose(J+5,0,S*39,142);
         }
-        Pose(16,21,B.Human?-11:0,124); Pose(17,45,29,111);
+        Pose(16,21,B.Human?-11:0,124); Pose(17,45,Zero?24:29,Zero?115:111);
         if(Street){
             B.Burst=0;
             if(Rival && B.Timer<=0 && B.Stun<=0 && (!Rush || V::Dist(B.Pos,Rival->Pos)<150)){
@@ -1486,7 +1532,16 @@ void AFoundryRunner::Smash(FClubProp& Item,V Force){
     V P=Item.Part->GetComponentLocation();
     Item.State.life=0;
     Broken++;
-    if(Item.Fuel){
+    if(Item.Glass){
+        PreserveDye(Item.Part);
+        Item.Part->DestroyComponent();
+        for(int J=0;J<7 && Shots.Num()<310;J++){
+            V Speed=Force.GetSafeNormal()*280+Dice.VRand()*395+V(0,0,135);
+            auto* Shard=Piece(Stage->GetRootComponent(),P,V(3,12,17),0x6CBAD3,1,false,Speed.Rotation());
+            Shots.Add({P,Speed,.66f,1150,0,Fleck,Shard});
+        }
+        Tone(1530,.12f,.17f,.71f);
+    }else if(Item.Fuel){
         TArray<USceneComponent*> Fittings;
         PreserveDye(Item.Part);
         Item.Part->GetChildrenComponents(false,Fittings);
@@ -1989,7 +2044,8 @@ bool AFoundryRunner::HandleMenu(APlayerController* PC){
         return false;
     }
     if(!Started && !PauseMenu && (Press(EKeys::F2) || (Click && PointerX>.07f && PointerX<.63f && PointerY>.385f && PointerY<=.44f))){
-        City=!City; Tone(510,.11f,.3f); return true;
+        SelectedDistrict=(SelectedDistrict+1)%3;
+        UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry"))); return true;
     }
     if(!Started && !PauseMenu && Click){
         if(PointerX>.07f && PointerX<.59f && PointerY>.44f && PointerY<.52f){
@@ -2092,6 +2148,7 @@ void AFoundryRunner::Tick(float DeltaSeconds){
     if(!Started && Press(EKeys::Enter)) { Started=true; Delay=1; }
     if(!Started) return;
     ClubLife(Dt);
+    if(Zero) StepZero(Dt);
     if(City){
         if(Press(EKeys::T) && Turf.tune()) Tone(420+Turf.ally*140,.21f,.4f);
         StreetTick(Dt,Press(EKeys::Z));
@@ -2223,8 +2280,8 @@ void AFoundryHud::DrawHUD(){
         DrawRect(FLinearColor(.003f,.006f,.018f,.84f),.048f*W,.18f*H,.56f*W,.62f*H);
         DrawRect(Tint(Rose),.048f*W,.18f*H,.006f*W,.62f*H);
         Text(TEXT("PLASMA CITY    //    VOLT 09"),.08,.24,Aqua,1.45);
-        Text(P->Won?TEXT("CLUB CLEAR"):P->HP<=0?TEXT("SIGNAL LOST"):P->PauseMenu?TEXT("PAUSED"):TEXT("OVERKILL"),.08,.31,0xFFFFFF,3.8);
-        if(!P->Started) Text(P->City?TEXT("[F2]  BANDÁK   /   SZABAD JÁTÉK"):TEXT("[F2]  ARÉNA   /   5 HULLÁM + TANK"),.08,.401,Aqua,1.04);
+        Text(P->Won?TEXT("CLUB CLEAR"):P->HP<=0?TEXT("SIGNAL LOST"):P->PauseMenu?TEXT("PAUSED"):P->Zero?TEXT("DISTRICT ZERO"):TEXT("OVERKILL"),.08,.31,0xFFFFFF,3.8);
+        if(!P->Started) Text(P->Zero?TEXT("[F2]  ÉJSZAKAI PIAC   /   SZABAD JÁTÉK"):P->City?TEXT("[F2]  BANDÁK   /   SZABAD JÁTÉK"):TEXT("[F2]  ARÉNA   /   5 HULLÁM + TANK"),.08,.401,Aqua,1.04);
         Text(TEXT("[TAB] FEGYVERTÁR"),.08,.47,Amber,1.03);
         Text(TEXT("[P] IRÁNYÍTÁS"),.32,.47,Aqua,1.03);
         Text(TEXT("Q / E KIHAJOLÁS    B CSOPORT    F LÁMPA"),.08,.54,Silver,.95);
@@ -2245,7 +2302,7 @@ void AFoundryHud::DrawHUD(){
         else if(P->ArmourState.tracks<=0) Text(TEXT("LÁNCTALP SÉRÜLT"),.42,.12,Amber,.86);
     }else if(!P->City && !P->Left && P->Wave==Night::Waves && P->ArmourState.hull>0)
         Text(TEXT("CARGO 77   >   T-91"),.39,.14,Amber,1.1);
-    Text(Loc.X>6500?TEXT("IRON BASIN"):Loc.X<2100?TEXT("VOLT 09"):Loc.Z>780?TEXT("SKYLINE   /   03"):TEXT("CARGO 77"),.04,.094,Amber,.85);
+    Text(Loc.X>6500?TEXT("IRON BASIN"):Loc.X<2100?(P->Zero?TEXT("DISTRICT ZERO"):TEXT("VOLT 09")):Loc.Z>780?TEXT("SKYLINE   /   03"):TEXT("CARGO 77"),.04,.094,Amber,.85);
     if(P->City){
         const auto& Radio=P->Turf;
         int Dye=Radio.ally<0?Silver:Radio.ally?Rose:Aqua;
@@ -2300,6 +2357,14 @@ void AFoundryHud::DrawHUD(){
     }
     if(P->HeadPing>0) Text(TEXT("HEADSHOT"),.459,.565,Amber,1.02);
     else if(P->KillFlash>0) Text(TEXT("KILL  +"),.47,.56,Rose,.97);
+    if(P->Zero){
+        if(P->Dispatch.called) Text(FString::Printf(TEXT("JÁRŐR ÉRKEZIK   %.1f"),P->Dispatch.response),.74,.146,Rose,.93);
+        else if(P->Dispatch.alarm>0) Text(TEXT("RIADÓ   /   D-00"),.74,.146,Amber,.89);
+        if(P->Nearby>=0 && P->Greeting>0){
+            const TCHAR* Lines[]={TEXT("Hey! Take the ramp to the flats."),TEXT("Watch out for the patrol."),TEXT("Hey, the bar is open!"),TEXT("Try the ramen across the street.")};
+            Text(Lines[P->Nearby%4],.32,.657,0xF9D7A7,.95);
+        }
+    }
     if(P->RushAlert>0) Text(TEXT("ROHAM   /   KITÉRÉS"),.407,.389,Amber,1.01);
     if(P->ScopeAlert>0){
         Text(TEXT("MESTERLÖVÉSZ"),.437,.427,Lilac,.92);
@@ -2319,3 +2384,5 @@ void AFoundryHud::DrawHUD(){
         DrawRect(Col,W*.5f-S,H*.5f+I*Gap-3*S,2*S,6*S);
     }
 }
+
+#include "DistrictZero.inl"

@@ -2,6 +2,16 @@
 
 Windowsos Unreal Engine 5.6 FPS-prototípus. Az új projekt az Overkill mappában van. A korábbi Godot-verzió a plasma-native ágon maradt. Qwen és WSL nélkül induló változatnak készült.
 
+## District Zero – éjszakai piac
+
+Az Enter az új piaci negyedben kezd. A címképernyőn az F2 vagy a mód neve újratölti a pályát, sorrendben District Zero, VOLT 09 bandák, öthullámos aréna. Az újrakezdés megőrzi a választást a játék bezárásáig.
+
+* A zebrán túl mindkét oldalon három üzletet találsz. A nyitott bejáratok mellett a kékes ablakok és az alattuk lévő panelek szétlőhetők. A polcokon és a pulton lévő készlet, a pultok, az emeleti fekhelyek és az üzemanyagtartályok is sérülnek. A tartószerkezetek épek maradnak.
+* A két oldalsó rámpa az emeleti szobákhoz vezet. A piac túloldalán a régi rakodó, a felső híd és a tankudvar következik.
+* Tizenkét civil járja az alsó és felső utat. Közelről integetnek és feliratban köszönnek. Ha rálátnak a fegyverhasználatodra, menekülnek és járőrt hívnak. Négy másodperc után legfeljebb két kék járőr érkezik, ha van szabad hely. A civil szereplők nem sebezhetők. A járőrökkel nem köthető szövetség.
+* A magasban lebegő járművek háttérforgalmat adnak. A narancssárga futárdrónt eltalálva továbbra is EMP-t válthatsz ki. A POWER relé kiiktatja a körzet világítását.
+* A ZeroModels.h saját, keresztmetszetekből épülő háromszöghálóit a beépített ProceduralMeshComponent modul rajzolja. A karakterek ízületeit kód mozgatja. Nincs szükség külső modellcsomagra. A rombolás és a szereplők állapota a pálya újratöltéséig él.
+
 ## VOLT 09 – első tűzharc
 
 * Szabad játékban figyeld a pult fölötti futárdrónt. Két közvetlen találat vagy egy legalább 65 sebzésű lövedék kiüti a narancssárga magot. A jutalom legfeljebb 20 HP, azonnali kitérés és 5 másodperc túlhajtás. A 12,5 méteren belüli ellenfelek 2,2 másodpercre elkábulnak. A drón 18 másodperc múlva tér vissza.
@@ -11,7 +21,7 @@ Windowsos Unreal Engine 5.6 FPS-prototípus. Az új projekt az Overkill mappába
 
 ## Bandák – szabad játék
 
-Az Enter alapból a bandaháborút indítja. A címképernyőn az F2 vagy a mód nevére kattintás visszavált az öthullámos arénára. Újrakezdéskor ismét a szabad játék az alapbeállítás.
+A bandaháború a District Zero és a VOLT 09 szabad játékában is aktív.
 
 * A türkiz ION és a rózsaszín RAZOR egymásra is lő. Függetlenként 9 méteren belül rád is támadhatnak. A T rádióval az ION, majd a RAZOR oldalára állhatsz, végül ismét független leszel. Váltásonként 8 másodpercet kell várni.
 * A közelben lévő szövetségesek követnek, ha éppen nincs célpontjuk. Saját találatnál a szövetség felbomlik. Az eltalált banda 12 másodpercig messzebbről is üldöz. A bandák egymás elleni győzelmeiért nem jár pont. A városban legfeljebb 12 harcképes bandatag lehet egyszerre, folyamatosan érkezik utánpótlás.
