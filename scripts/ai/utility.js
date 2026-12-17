@@ -72,7 +72,8 @@ export function decideActivity(profile, needs, pos, ctx = {}) {
 
   // charge: a low-energy NPC with a reachable post prefers it to resting in
   // place — but only a post this citizen KNOWS (Iteration 6 individual knowledge)
-  const knownChargers = ctx.knownPlaces ? CHARGERS.filter((c) => ctx.knownPlaces.includes(c)) : CHARGERS;
+  const knownChargers = (ctx.knownPlaces ? CHARGERS.filter((c) => ctx.knownPlaces.includes(c)) : CHARGERS)
+    .filter((c) => !ctx.reachableChargers || ctx.reachableChargers.includes(c));
   let chargeTarget = null;
   let chargeBest = Infinity;
   for (const c of knownChargers) {
