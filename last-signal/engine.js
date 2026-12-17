@@ -1078,6 +1078,7 @@ function createGame(seed=7){
   }
   return b.life>0
  }
+ g.emitSparks=sparks
  function sparks(o,color){
   for(let i=0;i<15;i++){
    const a=fx()*TAU,r=2+fx()*4
@@ -1582,7 +1583,7 @@ function settle(g,raw){
   if(g.blood){
    for(let i=0;i<34;i++)g.debris.push({x:c.x,y:.9+random()*.8,z:c.z,vx:random()*7-3.5,vy:1+random()*5,vz:random()*7-3.5,life:2.5,limb:false})
    g.stains.unshift({x:c.x,z:c.z,size:1.7,life:60});if(g.stains.length>90)g.stains.pop()
-   sparks({x:c.x,z:c.z,y:1.1},0x9b192c)
+   g.emitSparks({x:c.x,z:c.z,y:1.1},0x9b192c)
   }
   if(c.dispute!=null&&person(c.dispute))person(c.dispute).dispute=null
   const loss=story('megölte őt: '+c.name,-3)
