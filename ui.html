@@ -31,6 +31,12 @@
   }
 
   /* nearby-citizen focus hint: who the F key will talk to */
+  #walk-progress {
+    position: absolute; top: 76px; left: 22px; max-width: 46%; pointer-events: none;
+    padding: 8px 12px; color: #b0faff; background: #04121de6; border-left: 2px solid #35e9c1;
+    font: 600 12px/1.6 ui-monospace, monospace; white-space: pre-line;
+  }
+  #walk-progress:empty { display: none; }
   #npc-focus {
     position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%);
     font: 600 13px ui-monospace, monospace; letter-spacing: 1px; color: #9ef2ff;
@@ -141,6 +147,7 @@
 <div id="quality">HIGH</div>
 <div id="perf"></div>
 
+<div id="walk-progress"></div>
 <div id="npc-focus"></div>
 
 <div id="dialogue" class="interactive">

@@ -1,7 +1,7 @@
 import { CharacterBody3D } from 'draum';
 import { getProfile } from './ai/npc-profiles.js';
 import { Memory } from './ai/memory.js';
-import { parseHungarianDirective, reconcileDirective } from './ai/directives.js';
+import { parseEnglishDirective, parseHungarianDirective, reconcileDirective } from './ai/directives.js';
 import { Navigator } from './ai/navigator.js';
 import { buildObservation, currentLocation, compass } from './ai/perception.js';
 import { stepNeeds, decideActivity, commitmentYields } from './ai/utility.js';
@@ -11,7 +11,7 @@ import { shouldInitiate, evaluateInvitation, buildSocialMessages, partnerSummary
 import { splitSentences } from './voice/sentence-split.js';
 import { extractJson, validateProposal, extractPartialSpeech, salvageSpeech } from './ai/llm-contract.js';
 import { validateShape, validateSemantics, findConflict, ACTION_TYPES } from './ai/actions.js';
-import { getLocation, resolveLocation, nearbyLocations } from './ai/locations.js';
+import { WALK_STOPS, reachedTogether, getLocation, resolveLocation, nearbyLocations } from './ai/locations.js';
 import { nearestWaypoint, planWaypointRoute } from './ai/nav-graph.js';
 import { hourAt, clockText, inShiftHours } from './ai/clock.js';
 import { config } from './ai/config.js';
@@ -37,6 +37,7 @@ export class PlasmaNPC extends CharacterBody3D {
   talkRange = 4.5;
 
   ready() {
+    this.walkStops = [];
     this.profile = getProfile(this.profileId);
     this.needs = { ...this.profile.initial };
     this.memory = new Memory(null, this.profile.id);
@@ -382,6 +383,9 @@ export class PlasmaNPC extends CharacterBody3D {
 
     // mode progress (charge / rest / wait)
     this._tickMode(dt, b);
+    if (player && this.mode === 'follow' && this._commitment?.kind === 'follow') {
+      this._visitTogether(player.position, t);
+    }
 
     // utility decisions (staggered), yielding to commitments and conversation
     if (!this.convo.active && !this.social.active && t >= this._nextThink) {
@@ -471,7 +475,9 @@ export class PlasmaNPC extends CharacterBody3D {
 
     const nearbyNpcs = this._observation ? this._observation.data.nearbyNpcs : [];
     const now = this.tree.time;
-    const reachableChargers = this.tree.getNodesInGroup('charger')
+    const knownPlaces = this.memory.knownPlaceIds();
+    const reachableChargers = this.needs.energy >= 0.45 ? [] : this.tree.getNodesInGroup('charger')
+      .filter((station) => knownPlaces.includes(station.chargerId))
       .filter((station) => !station.occupied && now >= (this._chargerBlockedUntil?.[station.chargerId] || 0))
       .filter((station) => {
         const loc = getLocation(station.chargerId);
@@ -487,7 +493,7 @@ export class PlasmaNPC extends CharacterBody3D {
       idleBonus: this.mode === 'idle' ? 0.1 : 0,
       // Iteration 6: exploration and charging consider only places this
       // citizen knows (initial knowledge, observed, told or visited)
-      knownPlaces: this.memory.knownPlaceIds(),
+      knownPlaces,
       reachableChargers,
     });
 
@@ -501,6 +507,10 @@ export class PlasmaNPC extends CharacterBody3D {
       }
     }
 
+    // Entering another landmark's radius can change the nearest exploration
+    // target mid-walk. Finish this leg before choosing another curiosity.
+    if (dec.activity === 'explore' && this.mode === 'navigate' && this._pendingActivity === 'explore') return;
+    if (dec.activity === 'work' && this.currentActivity === 'working' && this._here === dec.target) return;
     // don't re-decide the same thing it is already doing
     if (dec.activity === this._plan?.activity && dec.target === this._plan?.target && this.mode !== 'idle') return;
 
@@ -570,7 +580,7 @@ export class PlasmaNPC extends CharacterBody3D {
     if (commitment) this._commitment = commitment;
     const status = this.navigator.setTarget(this.position, navNode);
     if (status === 'noroute') {
-      if (commitment?.kind === 'charge' && locationId) {
+      if (pendingActivity === 'charge' && locationId) {
         this._chargerBlockedUntil ||= {};
         this._chargerBlockedUntil[locationId] = this.tree.time + 30;
       }
@@ -628,7 +638,7 @@ export class PlasmaNPC extends CharacterBody3D {
         this.endSocialConversation('could not reach the partner');
         return;
       }
-      if (act?.type === 'use_charging_station' && act.target) {
+      if (this._pendingActivity === 'charge' && act?.target) {
         this._chargerBlockedUntil ||= {};
         this._chargerBlockedUntil[act.target] = this.tree.time + 30;
       }
@@ -640,6 +650,22 @@ export class PlasmaNPC extends CharacterBody3D {
       if (this._commitment) this._clearCommitment(false);
       this.mode = 'idle';
       this.navigator.cancel();
+    }
+  }
+
+  _visitTogether(playerPos, t) {
+    for (const id of WALK_STOPS) {
+      if (this.walkStops.includes(id) || !reachedTogether(id, playerPos, this.position)) continue;
+      const place = getLocation(id);
+      this.walkStops.push(id);
+      this.memory.knowPlace(id, place.pos, t, 'observed');
+      this.memory.visitPlace(id, t);
+      this.memory.addObservation(`The player and I visited ${place.name} together.`);
+      this.needs.stress = Math.max(0, this.needs.stress - 0.1);
+      this._record('movement', 'observation', `shared walk: ${place.name} (${this.walkStops.length}/${WALK_STOPS.length})`, 'success');
+      if (this.walkStops.length === WALK_STOPS.length) {
+        this.memory.addObservation('We finished the district walk together. I can talk about my favourite stop.');
+      }
     }
   }
 
@@ -806,7 +832,7 @@ export class PlasmaNPC extends CharacterBody3D {
     this.memory.addConversation('player', text);
     this.convo.turnCount++;
     this._record('conversation', 'statement_player', `player: ${text}`);
-    const hint = parseHungarianDirective(text);
+    const hint = parseHungarianDirective(text) || parseEnglishDirective(text);
     if (!hint) this._noteToldPlace(text, 'the player');
     this._request({ userMessage: text, hint, priority: 'player', kind: 'player', epoch: this.convo.epoch });
   }
@@ -903,7 +929,8 @@ export class PlasmaNPC extends CharacterBody3D {
     });
     this.convo.directive = hint;
     if (hint) {
-      messages[0].content += '\nThe player made a request in Hungarian. Reply in Hungarian, in character. ' +
+      this.convo.requestLanguage = parseEnglishDirective(userMessage) ? 'English' : 'Hungarian';
+      messages[0].content += `\nReply in ${this.convo.requestLanguage}, in character. ` +
         'If willing, use intent "agree", accepted true and actions ' + JSON.stringify([hint]) +
         '. Otherwise refuse or clarify, accepted false and actions [].';
     }
@@ -965,15 +992,22 @@ export class PlasmaNPC extends CharacterBody3D {
     if (!proposal) {
       // the model spoke but not as valid JSON: salvage its words, never invent any
       const salvaged = salvageSpeech(text);
+      if (!salvaged?.trim()) {
+        this._onResponseError(new Error('Incomplete reply — please try again'), priority, turnEpoch);
+        return;
+      }
       proposal = {
-        speech: salvaged && salvaged.trim() ? salvaged.trim() : '…',
+        speech: salvaged.trim(),
         intent: 'none',
         accepted: true,
         actions: [],
       };
-      if (!salvaged) this._record('llm', 'failure', 'no parsable proposal or speech', 'failed');
     }
 
+    if (/^[.…\s]+$/.test(proposal.speech) && !proposal.actions.length) {
+      this._onResponseError(new Error('Empty reply — please try again'), priority, turnEpoch);
+      return;
+    }
     if (hint) {
       proposal = reconcileDirective(hint, proposal, raw);
       if (proposal.actions.length) {
@@ -982,7 +1016,8 @@ export class PlasmaNPC extends CharacterBody3D {
           proposal.accepted = false;
           proposal.intent = 'refuse';
           proposal.reason = failure;
-          proposal.speech = failure.includes('already at') ? 'Már itt vagyok.'
+          proposal.speech = this.convo.requestLanguage === 'English' ? failure
+            : failure.includes('already at') ? 'Már itt vagyok.'
             : failure.includes('do not know') ? 'Nem tudom, merre van. Útba igazítasz?'
             : failure.includes('route') ? 'Most nem találok oda járható utat.'
             : 'Ezt most nem tudom megtenni.';
@@ -1458,7 +1493,7 @@ export class PlasmaNPC extends CharacterBody3D {
 
   // ---- action execution ----------------------------------------------------
 
-  _actionContext() {
+  _actionContext(checkRoutes = false) {
     const player = this.tree.find('Player');
     const chargers = this.tree.getNodesInGroup('charger').map((c) => {
       const loc = getLocation(c.chargerId);
@@ -1489,7 +1524,9 @@ export class PlasmaNPC extends CharacterBody3D {
       npcs,
       chargers: chargers.map((charger) => ({
         ...charger,
-        reachable: !!getLocation(charger.id) && this._planRoute(this.position, getLocation(charger.id).navNode).found,
+        reachable: !checkRoutes || (!charger.occupied && !!getLocation(charger.id) &&
+          this.tree.time >= (this._chargerBlockedUntil?.[charger.id] || 0) &&
+          this._planRoute(this.position, getLocation(charger.id).navNode).found),
       })),
       mode: this.mode,
       following: !!(this._commitment && this._commitment.kind === 'follow'),
@@ -1510,7 +1547,7 @@ export class PlasmaNPC extends CharacterBody3D {
         this._failFlash = 0.5;
         continue;
       }
-      const ctx = this._actionContext();
+      const ctx = this._actionContext(action.type === 'use_charging_station');
       const sem = validateSemantics(action, ctx);
       if (!sem.ok) {
         failure = sem.reason;

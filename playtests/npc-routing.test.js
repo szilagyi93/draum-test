@@ -107,3 +107,26 @@ test('autonomous charging chooses only a routeable known post and rests if none 
   t.expect(none.activity).toBe('rest');
   t.expect(['charger_west', 'charger_east'].includes(none.target)).toBe(false);
 });
+
+test('English requests respect consent and leave questions alone', async (t) => {
+  const { parseEnglishDirective: parse, reconcileDirective } = await import('../scripts/ai/directives.js');
+  t.expect(parse('Stop right now.').type).toBe('wait');
+  t.expect(parse('Please come here.').type).toBe('approach_player');
+  t.expect(parse('Why did you follow me?')).toBeNull();
+  t.expect(parse("Don't go to the garden.")).toBeNull();
+  const hint = parse('Could you please follow me?');
+  const reply = { intent: 'agree', accepted: true, actions: [] };
+  t.expect(reconcileDirective(hint, reply, reply).actions[0].type).toBe('follow_player');
+  t.expect(reconcileDirective(hint, reply, { accepted: false }).actions.length).toBe(0);
+});
+
+test('the shared walk requires both characters on the ground at each stop', async (t) => {
+  const { reachedTogether, getLocation, WALK_STOPS } = await import('../scripts/ai/locations.js');
+  for (const id of WALK_STOPS) {
+    const [x, y, z] = getLocation(id).pos;
+    const player = { x, y, z };
+    t.expect(reachedTogether(id, player, { x: x + 2, y, z })).toBe(true);
+    t.expect(reachedTogether(id, player, { x, y: y + 4, z })).toBe(false);
+    t.expect(reachedTogether(id, { x: x + 8, y, z }, player)).toBe(false);
+  }
+});

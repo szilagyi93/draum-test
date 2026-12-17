@@ -1,3 +1,4 @@
+import { WALK_STOPS, getLocation } from './ai/locations.js';
 import { Node3D, Input } from 'draum';
 import { extractPartialSpeech } from './ai/llm-contract.js';
 
@@ -39,6 +40,7 @@ export class DialogueUI extends Node3D {
     this._micOn = false;
     this._voiceOn = true;
 
+    this.walkEl = this._el('walk-progress');
     this.panel = this._el('dialogue');
     this.nameEl = this._el('dlg-name');
     this.roleEl = this._el('dlg-role');
@@ -156,7 +158,35 @@ export class DialogueUI extends Node3D {
     return this.tree.find('Voice') || null;
   }
 
+  _showWalk() {
+    if (!this.walkEl) return;
+    const player = this.tree.find('Player');
+    const lines = [];
+    if (!this.active && player) {
+      for (const npc of this.tree.getNodesInGroup('npc')) {
+        if (npc.mode !== 'follow' || !npc.walkStops) continue;
+        const remaining = WALK_STOPS.filter(id => !npc.walkStops.includes(id));
+        const title = npc.profile.name + ' · ' + npc.walkStops.length + '/' + WALK_STOPS.length;
+        if (!remaining.length) {
+          lines.push(title + '  ✓  Walk complete · F to talk nearby');
+          continue;
+        }
+        const distance = id => {
+          const [x, , z] = getLocation(id).pos;
+          return Math.hypot(player.position.x - x, player.position.z - z);
+        };
+        const next = remaining.sort((a, b) => distance(a) - distance(b))[0];
+        const d = distance(next);
+        const goal = d <= 3.5 ? 'Wait for ' + npc.profile.name : Math.ceil(d) + ' m';
+        lines.push(title + '  ·  ' + getLocation(next).name + '  ·  ' + goal);
+      }
+    }
+    const label = lines.join('\n');
+    if (label !== this.walkEl.textContent) this.walkEl.textContent = label;
+  }
+
   process() {
+    this._showWalk();
     const brain = this.tree.find('Brain');
     // V toggles the mic whenever the text field is NOT focused — focus-aware:
     // typing "v" inside the input never reaches here (the field stops
@@ -339,7 +369,7 @@ export class DialogueUI extends Node3D {
       setTimeout(() => this.inputEl && this.inputEl.focus(), 0);
     }
     if (this.transcriptEl) this.transcriptEl.textContent = '';
-    if (this.hintEl) this.hintEl.textContent = 'Enter send · Esc close · V mic';
+    if (this.hintEl) this.hintEl.textContent = 'Esc close · V mic · Walk together  “Kövess engem!” / “Follow me!”';
     this._addMsg('system', `${npc.profile.name} — ${npc.profile.role}`);
     this._curNpcDiv = this._addMsg('npc', '…'); // the greeting streams into this div
     npc.beginConversation();
@@ -375,6 +405,8 @@ export class DialogueUI extends Node3D {
       return;
     }
     this._lastSubmit = { text, t: now };
+    const previous = this._curNpcDiv?.querySelector('.dlg-text');
+    if (previous?.textContent === '…') previous.textContent = this.npc.convo.finalSpeech || '(interrupted)';
     // barge-in: sending while the NPC speaks stops its audio + generation first
     if (vm && vm.voice && vm.voice.epoch > 0) vm.voice.typedInterrupt();
     if (this.inputEl) this.inputEl.value = '';
@@ -453,7 +485,7 @@ export class DialogueUI extends Node3D {
     } else if (c.finalSpeech) {
       text = c.finalSpeech;
     } else {
-      text = '…';
+      text = '(interrupted)';
     }
     if (textEl.textContent !== text) {
       textEl.textContent = text;

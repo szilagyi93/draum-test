@@ -157,3 +157,10 @@ export function resolveLocation(text) {
   }
   return bestScore >= 2 ? best : null;
 }
+// Optional shared walk. Both bodies must reach the same ground-level stop.
+export const WALK_STOPS = ['charge_cafe_entrance', 'market', 'public_garden'];
+
+export function reachedTogether(id, player, companion) {
+  const [x, y, z] = LOCATIONS[id].pos;
+  return [player, companion].every(p => Math.abs(p.y - y) < 1.5 && Math.hypot(p.x - x, p.z - z) <= 3.5);
+}

@@ -60,3 +60,18 @@ export function reconcileDirective(hint, proposal, raw) {
   const agreed = raw?.accepted === true && ['agree', 'guide'].includes(proposal.intent);
   return { ...proposal, actions: agreed ? [hint] : [] };
 }
+
+// Keep conversational questions and compound instructions with the model.
+export function parseEnglishDirective(input) {
+  const text = normalize(input).replace(/^(?:(?:can|could|would) you )?(?:please )?/, '')
+    .replace(/ please$/, '');
+  if (/^(follow me|come with me|walk with me)$/.test(text)) return command('follow_player');
+  if (/^(come here|come back to me|come closer)$/.test(text)) return command('approach_player');
+  if (/^(stop|stop right now|stop here|stay here|wait here|wait for me)$/.test(text))
+    return command('wait', { seconds: 30 });
+  if (/^(stop following me|don't follow me)$/.test(text)) return command('stop_following');
+  const place = /^(?:go|walk) to the (market|garden|public garden|cafe entrance)$/.exec(text);
+  if (!place) return null;
+  const targets = { market: 'market', garden: 'public_garden', 'public garden': 'public_garden', 'cafe entrance': 'charge_cafe_entrance' };
+  return command('move_to', { target: targets[place[1]] });
+}

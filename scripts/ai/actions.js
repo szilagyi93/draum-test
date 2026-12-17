@@ -196,7 +196,10 @@ export function validateSemantics(action, ctx) {
     }
     case 'use_charging_station': {
       const free = (ctx.chargers || []).filter((c) => !c.occupied && c.reachable !== false);
-      if (!free.length) return { ok: false, reason: 'every charging post is occupied right now' };
+      if (!free.length) {
+        const blocked = (ctx.chargers || []).some(c => !c.occupied);
+        return { ok: false, reason: blocked ? 'no route to a free charging post' : 'every charging post is occupied right now' };
+      }
       let charger = null;
       if (action.target) {
         const t = String(action.target).toLowerCase();
