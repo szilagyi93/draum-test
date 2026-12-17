@@ -279,7 +279,8 @@ void AFoundryRunner::Sparks(V Pos,int32 Color,int Count){
     for(int I=0;I<Count && Shots.Num()<290;I++){
         V Vel=Dice.VRand()*Dice.FRandRange(140.f,920.f)+V(0,0,210);
         auto* Dot=Piece(Stage->GetRootComponent(),Pos,V(9,2,2),Color,Color==Wine?1:3,false,Vel.Rotation());
-        Shots.Add({Pos,Vel,Dice.FRandRange(.12f,.46f),1350,0,4,Dot});
+        const float Lifetime = static_cast<float>(Dice.FRandRange(.12f,.46f));
+        Shots.Add({Pos,Vel,Lifetime,1350.f,0.f,4,Dot});
     }
 }
 void AFoundryRunner::Scorch(V P,bool Red){
