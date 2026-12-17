@@ -28,7 +28,13 @@ export function parseHungarianDirective(input) {
   const text = normalize(input);
   if (!text) return null;
 
-  if (/^(kovess(?: engem)?|kovetnel(?: engem)?|gyere utanam|gyere velem|gyere utanam kerlek)$/.test(text))
+  // Handle natural, polite Hungarian requests, including mildly noisy STT
+  // transcripts. Never infer consent from negated or mixed action requests.
+  const negated = /\b(?:nem|ne|soha|sem)\b/.test(text);
+  const asksFollow = !negated && /\b(?:szeretnem|kerlek|megkerlek|segit\w*|tudnal|tudnalak)\b/.test(text) &&
+    /\bkovet\w*/.test(text) &&
+    /\b(?:mutat|megmutat|vezet|elvin|odavezet)\w*/.test(text);
+  if (asksFollow || /^(kovess(?: engem)?|kovetnel(?: engem)?|gyere utanam|gyere velem|gyere utanam kerlek)$/.test(text))
     return command('follow_player');
   if (/^(gyere ide|gyere hozzam|gyere kozelebb|idejonnel|ide tudnal jonni|ide tudsz jonni)$/.test(text))
     return command('approach_player');
