@@ -266,4 +266,44 @@ for(const gun of ['Digit1','Digit2']){
  fp.action('KeyV');assert(!fp.first(),'shoulder view')
  fp.action('KeyV');assert(fp.first(),'eye view')
 }
+// Free district: exercise the simulation without a browser or model server.
+{
+ const {settle}=require('./engine.js')
+ const game=settle(createGame()),w=game.town
+ assert(game.residents().length===24&&!game.actors.length,'no mission enemies')
+ game.update(1/60,{fire:true,aim:true})
+ assert(game.holstered&&!game.aim&&game.ammo===28,'peaceful entry')
+ game.action('KeyL');assert(!game.holstered,'draw weapon')
+ game.action('KeyL')
+ game.p.z=8
+ const cost=game.price(),stock=w.stock
+ game.action('KeyG')
+ assert(w.bag===1&&w.credits===60-cost&&w.stock===stock-1,'market purchase')
+ game.action('KeyE')
+ const friend=game.guest
+ assert(game.mode==='visit'&&game.offer(friend)&&game.invite(friend,'tea'),'share and invite')
+ game.mode='play'
+ game.advanceTown(22)
+ assert(friend.dest===4&&friend.here,'guest gets to tea across the district')
+ assert(w.folk.some(c=>c.bought===1)&&w.log.some(l=>l.includes('vacsorát vett')),'resident trade')
+ game.advanceTown(41)
+ assert(game.residents().some(c=>c.dance),'club at night')
+ const back=settle(createGame(),game.save())
+ assert(back.personById(friend.id).trust===1&&back.town.credits===w.credits,'city save')
+ game.advanceTown(36)
+ assert(w.folk.some(c=>c.parents.includes(1)&&c.parents.includes(2)),'new household member')
+ game.advanceTown(120)
+ assert(w.folk.some(c=>c.paid===2),'work income')
+ game.advanceTown(288*2)
+ assert(!game.residents().some(c=>c.id===22),'aging and death')
+ assert(game.residents().some(c=>c.id>2&&c.mate!=null),'new relationships')
+ const sim=settle(createGame())
+ sim.advanceTown(12)
+ const {a,b}=sim.pair
+ a.friends[b.id]=2
+ assert(sim.outing(sim.pair,'tea','Jössz teázni?')&&b.order===4&&a.order===4,'ambient outing')
+ assert(messages({city:true,text:'Szia!',history:[]})[0].content.includes('Ködpiac'),'resident prompt')
+ assert(parse('{"speech":"Mehetünk.","action":"tea"}',true).action==='tea','city decision')
+ assert(parse('{"speech":"Mehetünk.","action":"tea"}').action==='talk','campaign separation')
+}
 console.log('PASS')

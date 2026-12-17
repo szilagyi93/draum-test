@@ -18,7 +18,9 @@ function noise(id){
 g.noise=noise
 function music(){
  if(!audio||muted||audio.currentTime<nextBeat)return
- nextBeat=audio.currentTime+.196
+ const club=g.town&&g.town.time%288>=216&&g.town.time%288<264&&dist(g.p,g.sites[3])<10
+ nextBeat=audio.currentTime+(club?.125:.196)
+ if(club&&note%4===0)sound(220*2**([0,3,7,10][(note>>2)%4]/12),110,.18,.042,'sawtooth')
  const f=[55,55,65,49,41,41,49,55][(note>>2)%8]
  if(note%2===0)sound(f,f,.32,.052)
  if(note%4===0)sound(133,29,.19,.085,'sine')
@@ -29,9 +31,128 @@ function music(){
 const saveKey='plasma.last-signal.world.v1'
 let saved='',started=false,saveError=false,saveAt=0,planning=null
 try{saved=localStorage.getItem(saveKey)||''}catch{saveError=true}
+const townKey='plasma.kodpiac.v2'
+let chatter=null,nextChat=0,labels=null
+const escapeHTML=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function enterTown(){
+ try{
+  const raw=localStorage.getItem(townKey)
+  const next=settle(createGame(),raw)
+  if(raw)next.advanceTown(clamp((Date.now()-(next.town.savedAt||Date.now()))/1000,0,288))
+  g=next
+ }catch{saveError=true;$('go').textContent='A VÁROSMENTÉS NEM OLVASHATÓ';return}
+ g.noise=noise;resume();g.say('E · beszélgetés    TAB · térkép    J · lakók és hírek',5)
+}
+function townContext(c){
+ return {név:c.name,életkor:c.age,foglalkozás:g.describe(c),helyzet:g.activity(c),bizalom:c.trust,pénz:c.cash,
+  partner:g.personById(c.mate)?.name,szülők:c.parents.map(id=>g.personById(id)?.name),idő:g.clock(),hírek:g.town.log.slice(0,3)}
+}
+async function requestTown(c,text,ctrl,other){
+ const res=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+  body:JSON.stringify({city:true,ambient:!!other,text,context:{én:townContext(c),szomszéd:other?townContext(other):undefined},history:other?[]:c.history.slice(-6)})})
+ const v=await res.json()
+ if(!res.ok||!v.speech)throw Error('offline')
+ return v
+}
+async function overhear(){
+ const pair=g.pair
+ if(!model||!pair||chatter||pending||g.t<nextChat||g.town.time-pair.time>2)return
+ const ctrl=new AbortController(),world=g
+ chatter=ctrl;nextChat=g.t+24;g.pair=null
+ const timer=setTimeout(()=>ctrl.abort(),6000)
+ try{
+  const v=await requestTown(pair.a,'Szólj a szomszédodhoz.',ctrl,pair.b)
+  if(g===world&&g.mode==='play'&&!ctrl.signal.aborted)g.outing(pair,v.action,v.speech)
+ }catch{}finally{clearTimeout(timer);chatter=null}
+}
+function townPanel(card){
+ const w=g.town
+ const exit=()=>{pending?.abort();pending=null;resume()}
+ const button=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;card.append(b)}
+ const title=name=>'<small>KÖDPIAC   /   '+g.clock()+'   /   '+g.residents().length+' LAKÓ</small><h2>'+name+'</h2>'
+ if(g.mode==='pause'){
+  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang<br>A lövések elől a lakók hazamenekülnek. A piac délután telik meg, a klub este hatkor nyit.</p>'
+ }else if(g.mode==='atlas'){
+  const dot=(o,r,col)=>'<circle cx="'+(o.x+32)+'" cy="'+(70-o.z)+'" r="'+r+'" fill="'+col+'"/>'
+  let svg='<svg style="width:29cqw;background:#080e21" viewBox="-3 0 70 73">'
+  for(const a of g.map.walls)if(a.z>=0&&a.z<=70)svg+='<rect x="'+(a.x+32-a.w/2)+'" y="'+(70-a.z-a.d/2)+'" width="'+a.w+'" height="'+a.d+'" fill="#263250"/>'
+  for(const c of g.residents())svg+=dot(c,.54,'#ffb05f')
+  for(const s of g.sites)svg+='<text x="'+(s.x+32)+'" y="'+(66-s.z)+'" text-anchor="middle" fill="#70ffeb" font-size="2.25">'+s.name+'</text>'
+  card.innerHTML=title('Utcatérkép')+svg+dot(g.p,1.3,'white')+'</svg><small>FEHÉR · TE &nbsp; NARANCS · LAKÓK</small>'
+ }else if(g.mode==='gazette'){
+  card.innerHTML=title('Környékbeli hírek')+'<small>PIAC · '+w.stock+' ADAG   /   '+g.price()+' ₡   /   TÁSKA · '+w.bag+'</small><div style="text-align:left;overflow:auto;max-height:24cqw"><p>'+w.log.map(escapeHTML).join('<br>')+'</p><small>LAKÓNYILVÁNTARTÁS</small><p>'+g.residents().map(c=>escapeHTML(c.name+' · '+c.age+' éves · '+g.describe(c)+' · '+g.activity(c)+' · '+c.cash+' ₡'+(c.mate!=null?' · párja '+g.personById(c.mate)?.name:'')+(c.parents.length?' · szülők '+c.parents.map(id=>g.personById(id)?.name).join(', '):''))).join('<br>')+'</p></div>'
+  button('6 ÓRA MÚLVA',()=>{g.advanceTown(72);checkpoint();townPanel(card)})
+ }else if(g.mode==='visit'){
+  const c=g.guest
+  card.innerHTML=title(escapeHTML(c.name))+'<small>'+escapeHTML(c.age+' éves · '+g.describe(c)+' · '+g.activity(c))+'</small><div id="log"></div><input id="input" maxlength="320" placeholder="Beszélgess vele magyarul…"><button id="send">KÜLDÉS</button><div id="ai"></div>'
+  const status=msg=>$('ai').textContent='Bizalom '+c.trust+'  ·  '+msg
+  const tell=(who,line)=>{c.history.push({who,line});c.history=c.history.slice(-8);addLine(who+' / '+line)}
+  for(const m of c.history)addLine(m.who+' / '+m.line)
+  if(!c.history.length)addLine(c.name+' / '+(c.line&&w.time-c.since<5?c.line:'Szia! Mi járatban?'))
+  status('Vacsora a táskádban: '+w.bag)
+  const send=async()=>{
+   const value=$('input').value.trim().slice(0,320)
+   if(!value||pending)return
+   const ctrl=new AbortController();pending=ctrl
+   const timer=setTimeout(()=>ctrl.abort(),38000)
+   $('input').value='';status('Qwen 4 válaszol…')
+   const response=requestTown(c,value,ctrl)
+   tell('Te',value)
+   try{
+    const v=await response
+    if(pending!==ctrl)return
+    tell(c.name,v.speech)
+    c.trust=clamp(c.trust+(v.attitude==='warm'?1:v.attitude==='cold'?-1:0),-3,8)
+    const acted=g.invite(c,v.action)
+    status(acted?'Megbeszéltétek · '+({follow:'veled tart',club:'Fényklub',tea:'Teaház',stay:'vissza a napirendhez'})[v.action]:'Qwen 4')
+   }catch{if(pending===ctrl)status('A helyi Qwen 4 nem válaszolt. A gombok továbbra is működnek.')}
+   finally{clearTimeout(timer);if(pending===ctrl){pending=null;checkpoint()}}
+  }
+  $('send').onclick=send;$('input').onkeydown=e=>{if(e.key==='Enter')send()};$('input').focus()
+  button('VACSORÁT ADOK',()=>{if(!pending)status(g.offer(c)?'Köszi, ez jól jött!':'Vegyél vacsorát a piacon. Naponta egyszer kínálhatsz meg.')})
+  if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)status(g.invite(c,order)?'Rendben!':'Előbb ismerjük meg egymást!')})
+ }
+ button('VISSZA',exit)
+}
+function townHud(){
+ const w=g.town,p=g.p,c=g.neighbor(),s=g.sites.find(o=>dist(o,p)<4)
+ $('task').innerHTML='<em>KÖDPIAC &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().length+' lakó &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
+ $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK ÉS LAKÓK'
+ $('kits').textContent='TAB · TÉRKÉP    P · IRÁNYÍTÁS'
+ $('health').style.display='none';$('marker').style.display='none'
+ $('gun').textContent=g.holstered?'L · FEGYVER':(g.quiet?'S–10':'VX–7')+'   /   '+(g.reload?'TÖLTÉS':g.quiet?g.silenced:g.ammo)
+ $('ret').textContent=g.holstered||g.first()&&g.ads>.9?'':'+'
+ $('hint').textContent=(c?'E · '+c.name+'   ':'')+(s?'G · '+['Vacsora '+g.price()+' ₡','Munka +18 ₡','Várj egy órát','Zene · 1 óra','Tea · 1 óra','Pihenés','Alvás · 6 óra','Alvás · 6 óra'][s.i]:'')
+ $('info').textContent=g.msgTime>0?g.msg:''
+ if(!labels){
+  labels=document.createElement('div');labels.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';$('hud').append(labels)
+ }
+ let html='',spoken=false
+ const tag=(o,h,line,color)=>{
+  const [x,y,z]=r.project(o.x,h,o.z)
+  if(z<1||x<0||x>W||y<0||y>H||!g.clear(p,o,h))return false
+  html+='<span style="position:absolute;left:'+clamp(x/W*100,12,88)+'%;top:'+y/H*100+'%;transform:translate(-50%,-100%);background:#070b1fdb;padding:.28cqw .55cqw;border-bottom:1px solid '+color+';color:'+color+';max-width:23cqw;text-align:center;font:700 1.05cqw Arial">'+escapeHTML(line)+'</span>'
+  return true
+ }
+ for(const v of g.sites)if(dist(v,p)<28)tag(v,4.35,v.name,'#70ffe0')
+ for(const o of g.residents().filter(o=>dist(p,o)<12).sort((a,b)=>dist(p,a)-dist(p,b))){
+  if(!spoken&&o.since<=w.time&&w.time-o.since<2.8)spoken=tag(o,2.4,o.name+' · '+o.line,'#ffdc96')
+ }
+ if(c&&!spoken)tag(c,2.1,c.name+' · '+g.activity(c),'#ffffff')
+ let radar=''
+ for(const v of [...g.sites,...g.residents()]){
+  const dx=v.x-p.x,dz=v.z-p.z
+  if(dx*dx+dz*dz>31*31)continue
+  radar+='<i style="left:'+(50+1.4*(dx*cos(p.a)-dz*sin(p.a)))+'%;top:'+(50-1.4*(dz*cos(p.a)+dx*sin(p.a)))+'%;color:'+(v.i!=null?'#65ffe5':'#ffd084')+'">'+(v.i!=null?'◆':'•')+'</i>'
+ }
+ $('map').innerHTML=radar
+ labels.innerHTML=html
+ overhear()
+}
 function checkpoint(){
  if(!started||g.mode==='end')return
  try{
+  if(g.town){g.town.savedAt=Date.now();localStorage.setItem(townKey,g.save());saveError=false;return}
   const next=g.save()
   if(next!==saved){localStorage.setItem(saveKey,next);saved=next}
   saveError=false
@@ -91,8 +212,8 @@ function pause(){
 function previewAI(){
  fetch('/health',{signal:AbortSignal.timeout(6000)}).then(v=>v.json()).then(v=>{
   model=v.model||''
-  if($('ai')&&!pending)$('ai').textContent=model?'KAPCSOLÓDVA  /  '+model:'QWEN 4 OFFLINE · a küldetés játszható'
- }).catch(()=>{model='';if($('ai'))$('ai').textContent='QWEN 4 OFFLINE · a küldetés játszható'})
+  if($('ai')&&!pending)$('ai').textContent=model?'KAPCSOLÓDVA  /  '+model:'QWEN 4 OFFLINE · a város működik'
+ }).catch(()=>{model='';if($('ai'))$('ai').textContent='QWEN 4 OFFLINE · a város működik'})
 }
 function addLine(text,cls=''){
  if(!$('log'))return
@@ -219,13 +340,15 @@ function show(){
   card.innerHTML='<small>'+tag+'</small><h2>'+title+'</h2><p>'+body+'</p><button id="go">'+button+'</button>'
   $('go').onclick=action
  }
+ if(g.town){chatter?.abort();townPanel(card);return}
  if(g.mode==='title'){
-  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>UTOLSÓ ADÁS &nbsp; // &nbsp; FPS</small><p>A Helix lemásolta 214 ember emlékeit, majd kitörölte őket az áldozatok fejéből. Lili azóta a nővérét, Narát sem ismeri fel. Szerezd vissza a másolatokat, mielőtt éjfélkor eltűnnek!</p><button id="go">BEVETÉS INDÍTÁSA &nbsp; ▶</button><button id="guide">IRÁNYÍTÁS</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
+  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>KÖDPIAC &nbsp; // &nbsp; SZABAD ÉLET</small><p>Reggel a műhelyben dolgoznak, délután a piacon találkozol velük. Mire a Fényklub kinyit, már mindenki tudja, ki kivel jár. Itt te döntöd el, mivel töltöd a napod.</p><button id="go">BELÉPEK A NEGYEDBE ▶</button><button id="campaign">KAMPÁNY</button><button id="guide">KAMPÁNY SÚGÓ</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
+  $('go').onclick=enterTown
   if(saved){
-   $('go').textContent='FOLYTATÁS ▶'
-   $('go').onclick=restoreWorld
-   const fresh=document.createElement('button');fresh.textContent='ÚJ JÁTÉK';fresh.onclick=startFresh;card.append(fresh)
-  }else $('go').onclick=resume
+   $('campaign').textContent='KAMPÁNY FOLYTATÁSA ▶'
+   $('campaign').onclick=restoreWorld
+   const fresh=document.createElement('button');fresh.textContent='ÚJ KAMPÁNY';fresh.onclick=startFresh;card.append(fresh)
+  }else $('campaign').onclick=resume
   $('guide').onclick=()=>{g.mode='guide';show()};previewAI()
  }
  if(g.mode==='map')districtMap()
@@ -279,6 +402,7 @@ function show(){
 function finish(n){g.ending=n;g.mode='end';noise('link');show()}
 function hackKey(i){g.key(i);if(g.mode==='play')resume()}
 function hud(){
+ if(g.town){townHud();return}
  const p=g.p,o=g.goal(),d=dist(p,o),a=Math.atan2(o.x-p.x,o.z-p.z)-p.a
  const active=g.phase===2&&[1,3].includes(g.stage)
  $('task').innerHTML='<em>0'+(g.stage+1)+' / 05 &nbsp; '+districts[g.stage]+'</em><br><strong>'+g.task()+'</strong>'+(g.diversion>0?'<br>Elterelés · '+Math.ceil(g.diversion)+' mp · Ne lőj!':g.person.order==='follow'?'<br>'+missions[g.stage][0]+' · kísér · '+Math.round(dist(g.npc,p))+' m':g.alarm?'<br>RIADÓ':'')+(active?'<br>7 m sugarú zóna · '+Math.floor(g.hold)+' / 40 mp':'')
@@ -316,6 +440,13 @@ function hud(){
 }
 
 onkeydown=e=>{
+ if(g.town&&['visit','atlas','gazette'].includes(g.mode)){
+  if(e.repeat&&g.mode!=='visit'){e.preventDefault();return}
+  if(e.code==='Escape'||g.mode==='atlas'&&e.code==='Tab'||g.mode==='gazette'&&e.code==='KeyJ'){
+   e.preventDefault();pending?.abort();pending=null;resume()
+  }
+  return
+ }
  if(g.mode==='journal'){if(!e.repeat&&['Escape','KeyJ'].includes(e.code))resume();return}
  if(g.mode==='shop'){if(e.code==='Escape')$('leave').click();return}
  if(g.mode==='map'){e.preventDefault();if(!e.repeat&&['Tab','Escape'].includes(e.code))resume();return}

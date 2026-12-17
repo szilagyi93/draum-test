@@ -22,6 +22,11 @@ const voices=[
  'Ada rövid, pontos rádióüzeneteket ad. „Látlak. Várj a jelre, aztán indulj!”'
 ]
 function messages(body){
+ if(body.city===true){
+  if(typeof body.text!=='string'||body.text.length>480||!Array.isArray(body.history))throw Error('Bad request')
+  const prompt='Budapest, 2091. A Ködpiac egyik lakója vagy. A megadott élethelyzeted alapján válaszolj természetes, mai, tegező magyar nyelven, legfeljebb két rövid mondatban. Saját dolgod van, vissza is utasíthatsz egy kérést. Ne adj küldetést! Kizárólag JSON: {"speech":"...","action":"talk","attitude":"neutral"}. attitude: warm, neutral vagy cold. action: talk (beszélgetés), stay (vissza a napirendhez), follow (elkíséred a játékost), tea (teaház), club (Fényklub). Meghívást csak pozitív bizalommal, felnőttként fogadhatsz el. '+(body.ambient?'Most a melletted álló szomszédodhoz szólj, ne a játékoshoz. Egyetlen rövid mondatban kérdezz a napi eseményekről vagy hívd el teázni vagy táncolni. Csak talk, tea vagy club lehet.':'Csak akkor indulj el, ha a játékos kéri.')
+  return [{role:'system',content:prompt},{role:'user',content:JSON.stringify({helyzet:body.context,előzmény:body.history.slice(-6),üzenet:body.text}).slice(0,3500)}]
+ }
  const {stage,allies,text,history,phase}=body
  if(!Number.isInteger(stage)||!missions[stage]||typeof text!=='string'||text.length>480||!Array.isArray(history)||!Array.isArray(allies))throw Error('Bad request')
  if(body.street===true){
@@ -45,7 +50,7 @@ function messages(body){
  const style=' A speech legyen élő magyar párbeszéd. A példák csak a hangot mutatják, találj ki saját mondatot. Arra felelj, amit éppen mondtak. Értsd meg az elgépeléseket, de ne utánozd őket. Ne elemezd a másik érzéseit, ne oktasd ki. Ha valami érthetetlen, kérdezz vissza. A játékos és a saját rokonaidat ne keverd össze. Ha elég három szó, állj meg ott. A műveletkódokat soha ne mondd ki.'
  return [{role:'system',content:sys+style},...history.slice(-8).filter(v=>['assistant','user'].includes(v.role)&&typeof v.content==='string').map(v=>({role:v.role,content:v.role==='assistant'?JSON.stringify({speech:v.content.slice(0,600),help:v.help===true,action:v.action,attitude:v.attitude}):v.content.slice(0,600)})),{role:'user',content:text}]
 }
-function parse(raw){
+function parse(raw,city=false){
  const s=typeof raw==='string'?raw.replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^```(?:json)?\s*|\s*```$/gi,'').trim():''
  if(!s||/<\/?think>/i.test(s))throw Error('EMPTY_REPLY')
  if(!/[{}]/.test(s)&&!/^(?:\[|"?(?:speech|help)"?\s*:)/i.test(s))
@@ -53,7 +58,7 @@ function parse(raw){
  let v
  try{v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))}catch{throw Error('INVALID_REPLY')}
  if(typeof v?.speech!=='string'||!v.speech.trim())throw Error('INVALID_REPLY')
- const action=['talk','stay','follow','divert','alarm','reconcile','assist'].includes(v.action)?v.action:'talk'
+ const action=city&&['club','tea'].includes(v.action)?v.action:['talk','stay','follow','divert','alarm','reconcile','assist'].includes(v.action)?v.action:'talk'
  const attitude=['warm','cold'].includes(v.attitude)?v.attitude:'neutral'
  return {speech:v.speech.trim().slice(0,650),price:Number.isInteger(v.price)?v.price:undefined,help:v.help===true||action==='assist',action,attitude}
 }
@@ -110,7 +115,7 @@ async function handle(req,res){
     if(!['patrol','flee','stall'].includes(plan))return send(502,{error:'INVALID_PLAN'})
     return send(200,{plan,model})
    }
-   const turn=input.merchant===true?parse(reply):await polish(parse(reply),input.stage,model,signal)
+   const turn=input.city===true?parse(reply,true):input.merchant===true?parse(reply):await polish(parse(reply),input.stage,model,signal)
    if(input.merchant===true){
     const ceiling=Math.max(20,Math.min(40,Number(input.price)||40))
     if(!(turn.price>=20&&turn.price<=ceiling))turn.price=ceiling
@@ -120,6 +125,7 @@ async function handle(req,res){
   }
   catch(err){
    if(input.street||attempt||signal.aborted)throw err
+   if(input.city===true){conversation[0].content+=' Csak JSON objektumot írj.';continue}
    if(input.merchant===true){conversation[0].content+=' Érvényes JSON kell speech és price mezőkkel.';continue}
    conversation[0].content+=' A válasz kizárólag érvényes JSON objektum legyen, speech, action, attitude és help mezővel.'
   }

@@ -1,6 +1,24 @@
-# Plasma City • Utolsó adás
+# Plasma City • Ködpiac
 
 ![Játékkép a Ködpiacról](last-signal/market.png)
+
+A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját napirend szerint él. Délután négykor érkezel. Menj a csíkos piaci sátorhoz, a körön belül G-vel vegyél vacsorát, E-vel szólíts meg valakit. Megkínálhatod, aztán meghívhatod a teaházba. Este hat után kövesd a lakókat a Fényklubba.
+
+| Gomb | Szabad mód |
+| --- | --- |
+| WASD, Shift, Space, V | Séta, futás, ugrás, nézetváltás |
+| Tab | A nyolc helyszín és a lakók térképe |
+| J | Hírek, családok, lakók és hatórás időugrás |
+| E | Beszélgetés a közelben, ajándék, közös program |
+| G | Helyszíni lehetőség, például vásárlás, munka vagy pihenés |
+| L, 1, 2 | Fegyver elővétele vagy elrakása, fegyverválasztás |
+| P, Esc | Szünet, visszalépés |
+
+Egy nap 4 perc 48 másodperc. Minden negyedik napon öregszenek a lakók. A rendszer a találkozásokat, a kapcsolatokat, a születést és az időskori halált egyszerűsítve szimulálja. A lövések elől a civilek menekülnek, sérülést nem kapnak. A játék a böngészőben külön menti a két módot. Ugyanazon a címen és porton visszatérve legfeljebb egy játéknap telik el a távollétedben.
+
+A napirend, a piac, a kapcsolatok és az alapbeszélgetések a helyi szimulációból jönnek. Qwen 4-gyel magyarul írhatsz a lakóknak, akik elfogadhatnak vagy elutasíthatnak meghívásokat. A közelben beszélgető felnőttek időnként önállóan is programot szervezhetnek a modell segítségével. A játék legfeljebb 24 másodpercenként indít egy ilyen háttérkérést.
+
+## Külön választható kampány • Utolsó adás
 
 Egyjátékos, alapból belső nézetű cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A Helix kitörölte Nara húgának, Lilinek és 213 másik embernek az emlékeit. A másolatokat egy konvoj szállítja. A négy befejezés közül a titkosított adáshoz három szövetséges, a Helix leleplezéséhez három bizonyíték kell. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
 
@@ -14,9 +32,9 @@ Egyjátékos, alapból belső nézetű cyberpunk akciódemó magyarul. Az öt ne
 
 A korábbi Draum-projekt és a Blackout változat fájljai megmaradtak. Ehhez a demóhoz csak a last-signal mappa kell. Más rendszeren ugyanebben a mappában `node server.cjs`, majd nyisd meg a helyi címet.
 
-## Az első perc
+## A kampány első perce
 
-Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térképen a piros őr, a sárga célpont, a türkiz szövetséges vagy bénult ellenfél. A kapunál választhatsz tartós fejlesztést. Halál után az aktuális körzet indul újra. Az oldal újratöltése új játékot kezd.
+Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térképen a piros őr, a sárga célpont, a türkiz szövetséges vagy bénult ellenfél. A kapunál választhatsz tartós fejlesztést. Halál után az aktuális körzet indul újra. A főmenüben folytathatod a mentett kampányt.
 
 | Billentyű | Művelet |
 | --- | --- |
