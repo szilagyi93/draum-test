@@ -297,7 +297,11 @@ export class DialogueUI extends Node3D {
     let best = null;
     let bestD = this.talkRange;
     for (const n of this.tree.getNodesInGroup('npc')) {
-      const d = Math.hypot(n.position.x - player.position.x, n.position.z - player.position.z, (n.position.y - player.position.y) * 0.5);
+      const a = player.position, b = n.position;
+      if (Math.abs(b.y - a.y) > 2) continue;
+      const d = Math.hypot(b.x - a.x, b.z - a.z, b.y - a.y);
+      if (d < bestD && this.tree.physics?.raycast?.(
+        [a.x, a.y + 0.6, a.z], [b.x, b.y + 0.6, b.z], { mask: 1 })) continue;
       if (d < bestD) {
         bestD = d;
         best = n;
@@ -444,7 +448,7 @@ export class DialogueUI extends Node3D {
       text = `[${npc.profile.name}: ${c.lastError} (provider: ${brain ? brain.providerName : 'unknown'})]`;
       cls += ' dlg-error';
     } else if (c.streaming || c.pending) {
-      const partial = extractPartialSpeech(c.streamRaw);
+      const partial = c.directive ? '' : extractPartialSpeech(c.streamRaw);
       text = partial && partial.trim() ? partial : '…';
     } else if (c.finalSpeech) {
       text = c.finalSpeech;

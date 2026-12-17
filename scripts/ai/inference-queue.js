@@ -38,7 +38,7 @@ export class InferenceQueue {
     this.queue = []; // pending requests
     this.active = null; // { request, handle }
     this.cooldownUntil = {}; // npcId -> game time when its background cooldown expires
-    this.stats = { submitted: 0, served: 0, cancelled: 0, dropped: 0, cooldownSkips: 0, overloadSkips: 0, deferred: 0 };
+    this.stats = { freeServed: 0, submitted: 0, served: 0, cancelled: 0, dropped: 0, cooldownSkips: 0, overloadSkips: 0, deferred: 0 };
     this.playerConvoActive = false;
     this._nextId = 1;
     this._now = () => 0; // game-time provider, set by the game side
@@ -230,6 +230,7 @@ export class InferenceQueue {
       (text) => {
         if (this.active && this.active.request === request) {
           this.active = null;
+          if (handle.providerName === 'free-alb') this.stats.freeServed++;
           this.stats.served++;
           if (request.npcId) this._setCooldown(request);
           request.resolve(text);

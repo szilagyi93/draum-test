@@ -49,3 +49,42 @@ test('a Hungarian agreement without actions follows, then waits after close', { 
   t.expect(npc.mode).toBe('wait');
   t.expect(npc.memory.hasCommitment('follow')).toBe(false);
 });
+
+test('only autonomous requests use the free gateway, with one pre-delivery fallback', async (t) => {
+  const { config } = await import('../scripts/ai/config.js');
+  const { LlmClient } = await import('../scripts/ai/llm-client.js');
+  const original = config.freeAlbEnabled;
+  const client = new LlmClient();
+  let requests = 0, local = 0, xhr;
+  client._gatewayRequest = () => {
+    requests++;
+    xhr = {
+      open() {}, setRequestHeader() {}, abort() { this.onabort(); },
+      send(data) { this.body = JSON.parse(data); },
+    };
+    return xhr;
+  };
+  client._localTurn = () => {
+    local++;
+    return { result: Promise.resolve('local'), cancel() {} };
+  };
+  const albMessages = [{ role: 'user', content: 'city' }];
+  const send = priority => client.chat([{ role: 'user', content: 'private' }], { priority, albMessages });
+  try {
+    config.freeAlbEnabled = true;
+    t.expect(await send('player').result).toBe('local');
+    t.expect(requests).toBe(0);
+    const social = send('npc');
+    t.expect(xhr.body.model).toBe('free-only');
+    t.expect(xhr.body.messages[0].content).toBe('city');
+    xhr.status = 429;
+    xhr.onload();
+    t.expect(await social.result).toBe('local');
+    const interrupted = send('background');
+    interrupted.cancel();
+    t.expect(await interrupted.result.catch(e => e.cancelled)).toBe(true);
+    t.expect(local).toBe(2);
+  } finally {
+    config.freeAlbEnabled = original;
+  }
+});

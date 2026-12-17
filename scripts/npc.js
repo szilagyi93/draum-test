@@ -390,7 +390,7 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     // social conversation progress (Iteration 5): approach arrival + turn pacing
-    if (this.social.active && !this.convo.active) this._tickSocial(dt, t);
+    if (this.social.active) this._tickSocial(dt, t);
 
     // streaming TTS: speak complete sentences as the validated speech streams
     // in — do not wait for the whole reply before synthesis starts
@@ -634,8 +634,9 @@ export class PlasmaNPC extends CharacterBody3D {
     const p = player.position;
     const here = this.position;
     const distance = this._commitment?.distance ?? this.followDistance;
-    if (Math.abs(p.y - here.y) < 1.5 && Math.hypot(p.x - here.x, p.z - here.z) <= distance) {
-      this.navigator.cancel();
+    if (Math.abs(p.y - here.y) < 1.5 && Math.hypot(p.x - here.x, p.z - here.z) <= distance &&
+        !this.tree.physics?.raycast?.([here.x, here.y + 0.6, here.z], [p.x, p.y + 0.6, p.z], { mask: 1 })) {
+      if (this.navigator.status !== 'idle') this.navigator.cancel();
       this._followReplan = 0;
       return stop;
     }
@@ -648,6 +649,8 @@ export class PlasmaNPC extends CharacterBody3D {
     }
     const step = this.navigator.update(dt, here, this.speed);
     if (approach && step.status === 'arrived') {
+      if (goal && Math.hypot(goal.x - p.x, goal.y - p.y, goal.z - p.z) < 0.1)
+        return { vx: 0, vz: 0, status: 'stuck' };
       // The player has moved since we started this leg.
       this.navigator.cancel();
       this._followReplan = 0;
@@ -695,7 +698,11 @@ export class PlasmaNPC extends CharacterBody3D {
       this._waitT -= dt;
       if (this._waitT <= 0) {
         this.mode = 'idle';
-        if (this._commitment && this._commitment.kind === 'wait') this._clearCommitment(false);
+        if (this._commitment && this._commitment.kind === 'wait') {
+          this.memory.addAction('wait', null, 'success');
+          this.currentActivity = this.profile.role;
+          this._clearCommitment(false);
+        }
       }
     }
   }
@@ -843,7 +850,14 @@ export class PlasmaNPC extends CharacterBody3D {
     } else {
       const c = this._commitment;
       if (c && c.kind === 'follow') this.mode = 'follow';
-      else if (c?.kind === 'approach_npc' && c.social) this.mode = 'navigate';
+      else if (c?.kind === 'directions') {
+        const result = this._askDirections(c.target, c.place);
+        if (!result.ok) {
+          this._clearCommitment(true);
+          this.mode = 'idle';
+          this.memory.addAction('ask_for_directions', c.target, 'failed', result.reason);
+        }
+      }
       else if (c?.kind === 'wait') this.mode = 'wait';
       else if (c && (c.kind === 'navigate' || c.kind === 'charge' || c.kind === 'approach')) this.mode = 'navigate';
       else this.mode = 'idle';
@@ -1083,6 +1097,18 @@ export class PlasmaNPC extends CharacterBody3D {
   }
 
   /** Walk to a nearby citizen to talk (deterministic decision already made). */
+  _askDirections(id, place) {
+    const other = this.tree.getNodesInGroup('npc').find(n => n.profileId === id);
+    if (!other || other.convo.active || other.social.active) return { ok: false, reason: 'partner unavailable' };
+    const board = this._ensureBrain()?.socialBoard;
+    if (!config.social.enabled || !board?.canStart(this.profileId, id, this.tree.time))
+      return { ok: false, reason: 'conversation unavailable' };
+    this._startSocialApproach(other, 'asking for directions');
+    this.social.localOnly = true;
+    this._askPlace = place || 'the way from here';
+    return { ok: true };
+  }
+
   _startSocialApproach(other, reason) {
     this._clearCommitment(true);
     const board = this._ensureBrain() ? this._ensureBrain().socialBoard : null;
@@ -1549,16 +1575,12 @@ export class PlasmaNPC extends CharacterBody3D {
           ? { ok: true } : { ok: false, reason: 'no route' };
       }
       case 'ask_for_directions': {
-        const other = this.tree.getNodesInGroup('npc').find((n) => n.profileId === sem.npcTarget);
-        if (!other) return { ok: false, reason: 'they are not here' };
-        if (this.social.active || other.convo.active || other.social.active)
-          return { ok: false, reason: 'busy' };
-        const board = this._ensureBrain()?.socialBoard;
-        if (!board?.canStart(this.profileId, other.profileId, this.tree.time))
-          return { ok: false, reason: 'conversation unavailable' };
-        this._startSocialApproach(other, 'asking for directions');
-        this.social.localOnly = true;
-        this._askPlace = sem.place || 'the way from here';
+        if (this.social.active) return { ok: false, reason: 'busy' };
+        if (!this.convo.active) return this._askDirections(sem.npcTarget, sem.place);
+        // Reserve no social slot while the player still owns the conversation.
+        this._clearCommitment(true);
+        this._commitment = { kind: 'directions', target: sem.npcTarget, place: sem.place };
+        this.mode = 'conversation';
         return { ok: true };
       }
       case 'approach_npc': {

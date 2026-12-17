@@ -244,7 +244,9 @@ test('conversation length is bounded: maxTurns ends it, cooldowns prevent chatte
   clearBoard(brain);
   const vireo = t.find('NPCCafe');
   const ash = t.find('NPCGarden');
-  socialResponder(brain, 'And another word.');
+  // Distinct lines exercise the turn cap independently of duplicate suppression.
+  let line = 0;
+  brain.mock.setResponder(() => ({ speech: 'Another subject ' + (++line), intent: 'none', accepted: true, actions: [] }));
   stagePair(t, vireo, ash, 0.99); // keep the social need high so maxTurns, not need, ends it
   const maxTurns = config.social.maxTurns;
   const callsBefore = brain.mock.calls;
@@ -392,4 +394,16 @@ test('evaluateInvitation: charging, critical energy and commitments decline outr
   marlow.needs.social = 0.2;
   r = evaluateInvitation(marlow, ash);
   t.expect(r.accept).toBe(false);
+});
+
+test('a repeating speaker ends the thread before repeating an action', MOCK, async (t) => {
+  const brain = t.find('Brain');
+  clearBoard(brain);
+  const a = t.find('NPCCafe'), b = t.find('NPCGarden');
+  socialResponder(brain, 'Same again.');
+  stagePair(t, a, b, 0.99);
+  await t.until(() => brain.observatory.timeline({ category: 'conversation', limit: 60 })
+    .some(e => e.message.includes('empty or repeated reply')), { within: 40 });
+  t.expect(brain.socialBoard.activeConversations).toBe(0);
+  t.expect(brain.socialBoard.threads).toBe(0);
 });

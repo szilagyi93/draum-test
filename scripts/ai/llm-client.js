@@ -125,8 +125,12 @@ export class LlmClient {
 
   // This gateway must enforce free-only routing server-side. Buffer the whole
   // turn so that retries cannot replay any visible speech or game action.
+  _gatewayRequest() {
+    return new XMLHttpRequest();
+  }
+
   _freeTurn(messages, opts) {
-    const xhr = new XMLHttpRequest();
+    const xhr = this._gatewayRequest();
     let local;
     let cancelled = false;
     const turn = { providerName: 'free-alb' };
@@ -141,7 +145,7 @@ export class LlmClient {
         try {
           const choice = JSON.parse(xhr.responseText).choices[0];
           const value = choice.message.content;
-          if (choice.finish_reason !== 'stop' || choice.message.tool_calls?.length ||
+          if (choice.message.refusal || choice.finish_reason !== 'stop' || choice.message.tool_calls?.length ||
               typeof value !== 'string' || !validateProposal(extractJson(value), {}).ok) return fail();
           resolve(value);
         } catch { fail(); }
