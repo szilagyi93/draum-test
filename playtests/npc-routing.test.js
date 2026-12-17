@@ -17,6 +17,9 @@ test('Hungarian hints require consent and preserve free conversation', async (t)
     }
   }
   t.expect(parse('Elmennél a piacra?').target).toBe('market');
+  t.expect(parse('Szeretném, hogyha követni lenge, hogy fontos dolgot akarok neked mutatni.').type).toBe('follow_player');
+  t.expect(parse('Segítesz nekem, követcemgem, megmutatom!').type).toBe('follow_player');
+  t.expect(parse('Nem szeretném, hogy kövess, csak kérdeztem.')).toBeNull();
   for (const text of ['Ne menj a piacra!', 'Miért követsz?', 'Kövess, aztán várj!', 'Szia!'])
     t.expect(parse(text)).toBeNull();
 });
