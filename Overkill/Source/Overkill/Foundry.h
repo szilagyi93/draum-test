@@ -1,0 +1,99 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "ArenaRules.h"
+#include "Foundry.generated.h"
+
+class UCameraComponent;
+class UStaticMeshComponent;
+class UMaterialInterface;
+class UInstancedStaticMeshComponent;
+class UPointLightComponent;
+class USoundWaveProcedural;
+
+struct FStreetTarget {
+    Night::Heat State;
+    FVector Pos, Knock=FVector::ZeroVector;
+    float Timer=0, Phase=0, Speed=0, Stun=0;
+    int Kind=0;
+    TArray<UStaticMeshComponent*> Pieces;
+};
+struct FClubProp {
+    Night::Heat State;
+    UStaticMeshComponent* Part=nullptr;
+    bool Fuel=false;
+};
+struct FClubShot {
+    FVector Pos, Vel;
+    float Life, Gravity, Damage;
+    int Kind;
+    UStaticMeshComponent* Mesh;
+};
+
+UCLASS()
+class AFoundryMode : public AGameModeBase {
+    GENERATED_BODY()
+public:
+    AFoundryMode();
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+};
+
+UCLASS()
+class AFoundryHud : public AHUD {
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
+
+UCLASS()
+class AFoundryRunner : public ACharacter {
+    GENERATED_BODY()
+public:
+    AFoundryRunner();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    Night::Loadout Load;
+    float HP=100, Flash=0, Hurt=0, ComboTime=0, Dash=0, Clock=0, Delay=0, Aim=0, Kick=0;
+    int Wave=0, Score=0, Combo=0, Left=0, Broken=0;
+    bool Won=false, Gore=true, PauseMenu=false, Started=false;
+private:
+    UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
+    UPROPERTY() TObjectPtr<USceneComponent> Grip;
+    UPROPERTY() TObjectPtr<UStaticMesh> Cube;
+    UPROPERTY() TObjectPtr<UStaticMesh> Ball;
+    UPROPERTY() TObjectPtr<UPointLightComponent> Muzzle;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Bases;
+    UPROPERTY() TMap<int64,TObjectPtr<UMaterialInterface>> Paint;
+    TMap<int64,UInstancedStaticMeshComponent*> Batches;
+    AActor* Stage=nullptr;
+    TArray<FStreetTarget> Enemies;
+    TArray<FClubProp> Props;
+    TArray<FClubShot> Shots;
+    TArray<UStaticMeshComponent*> ViewParts;
+    TArray<UStaticMeshComponent*> Spares;
+    TArray<UStaticMeshComponent*> Marks;
+    TArray<UStaticMeshComponent*> Lasers;
+    TArray<FVector> Tanks;
+    FRandomStream Dice{2091};
+    float Beat=0;
+    int Note=0;
+    UMaterialInterface* Mat(int32 Color,int32 Style);
+    UStaticMeshComponent* Piece(USceneComponent* Parent,FVector P,FVector Size,int32 Color,int32 Style=0,bool Solid=false,FRotator Rot=FRotator::ZeroRotator,bool Round=false);
+    void Trim(FVector P,FVector Size,int32 Color,int32 Style=0,FRotator Rot=FRotator::ZeroRotator);
+    void Build();
+    void Equip();
+    void SpawnWave();
+    void StepEnemies(float Dt);
+    void StepShots(float Dt);
+    void Impact(FClubShot& Shot,const FHitResult& Hit);
+    void Kill(FStreetTarget& Bot,FVector Force);
+    void Smash(FClubProp& Item,FVector Force);
+    void Debris(UStaticMeshComponent* Part,FVector Force);
+    void Sparks(FVector Pos,int32 Color,int Count);
+    void Scorch(FVector P,bool Red);
+    void Tone(float Hz,float Seconds,float Gain,float Noise=0);
+    void HurtPlayer(float Damage);
+    void Fire();
+};

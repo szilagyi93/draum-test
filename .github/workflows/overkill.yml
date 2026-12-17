@@ -1,0 +1,21 @@
+name: Overkill checks
+on:
+  push:
+    branches: [overkill-ue5]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          g++ -std=c++20 -Wall -Wextra -Werror Overkill/Checks/Rules.cpp -o rules
+          ./rules
+          python3 -m py_compile Overkill/MakeMaterials.py
+      - shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path Overkill/Launch.ps1).Path,[ref]$null,[ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
+          Get-Content Overkill/Overkill.uproject -Raw | ConvertFrom-Json
