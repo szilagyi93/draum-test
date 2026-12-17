@@ -195,7 +195,7 @@ export function validateSemantics(action, ctx) {
       return { ok: true, locationId: locId };
     }
     case 'use_charging_station': {
-      const free = (ctx.chargers || []).filter((c) => !c.occupied);
+      const free = (ctx.chargers || []).filter((c) => !c.occupied && c.reachable !== false);
       if (!free.length) return { ok: false, reason: 'every charging post is occupied right now' };
       let charger = null;
       if (action.target) {
