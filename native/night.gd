@@ -42,7 +42,7 @@ var dead = false
 var waiting = false
 var history = {}
 var voice_thread = Thread.new()
-var audio = AudioStreamPlayer.new()
+var audio = null
 var beat = 0.0
 var step = 0
 var sounds = {}
@@ -211,7 +211,442 @@ func city():
  drop.material = material("536190",0.6)
  rain.draw_pass_1 = drop
 
+func words(label,pos,size,col):
+ ui.add_child(label)
+ label.position = pos
+ label.add_theme_font_size_override("font_size",size)
+ label.add_theme_color_override("font_color",Color(col))
+ label.add_theme_constant_override("outline_size",6)
+ label.add_theme_color_override("font_outline_color",Color("080b20"))
+
 func _ready():
+ seed(2091)
  city()
- put(self,cam,Vector3(0,2,18))
+ put(self,player,Vector3(0,0.12,18))
+ var collider = put(player,CollisionShape3D.new(),Vector3(0,0.9,0))
+ collider.shape = CapsuleShape3D.new()
+ collider.shape.radius = 0.36
+ collider.shape.height = 1.8
+ put(player,cam,Vector3(0,1.62,0))
+ cam.near = 0.025
+ cam.fov = 80
+ put(cam,gun,Vector3(0.27,-0.23,-0.48))
+ equip()
+ add_child(ui)
+ ui.add_child(veil)
+ veil.size = Vector2(2200,1400)
+ veil.color = Color(0.9,0,0.18,0)
+ words(hud,Vector2(45,34),24,CY)
+ words(info,Vector2(45,792),24,"ffffff")
+ words(bar,Vector2(45,832),19,AU)
+ words(sub,Vector2(130,666),26,"ffffff")
+ sub.size = Vector2(1340,110)
+ sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ words(ret,Vector2(778,425),30,"ffffff")
+ ret.size = Vector2(44,50)
+ ret.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ ret.text = "+"
+ ui.add_child(entry)
+ entry.position = Vector2(300,764)
+ entry.size = Vector2(1000,54)
+ entry.placeholder_text = "Magyarul is írhatsz   /   Enter • küldés    Esc • mégse"
+ entry.hide()
+ entry.text_submitted.connect(ask)
+ add_child(http)
+ http.timeout = 20
+ http.request_completed.connect(answer)
+ probe()
+ for i in 36:
+  resident(i)
+ Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+ say("KÖDPIAC   //   E • beszélgetés     Y • arénaharc     G • lift     P • súgó",6)
  print("CITY_READY")
+
+func equip():
+ for child in gun.get_children(): child.queue_free()
+ var col = [CY,AU,PK][weapon]
+ box(gun,Vector3.ZERO,Vector3(0.15,0.16,0.53),"24253b")
+ box(gun,Vector3(0,-0.11,0.12),Vector3(0.115,0.2,0.14),"121326")
+ for side in [-1,1]:
+  box(gun,Vector3(side*0.075,0.03,0),Vector3(0.012,0.024,0.43),col,3)
+  box(gun,Vector3(side*0.052,0.108,0.14),Vector3(0.013,0.065,0.02),col,2)
+  box(gun,Vector3(side*0.059,-0.005,-0.34),Vector3(0.075,0.1,0.29),"353854")
+  box(gun,Vector3(side*0.059,-0.005,-0.47),Vector3(0.083,0.11,0.025),col,4)
+ for i in 5: box(gun,Vector3(0,0.084,-i*0.05),Vector3(0.13,0.012,0.023),"596177")
+ box(gun,Vector3(0,0.095,-0.24),Vector3(0.01,0.03,0.013),col,3)
+ box(gun,Vector3(-0.15,-0.14,-0.1),Vector3(0.14,0.16,0.45),"272337").rotation.y = -0.5
+ gun.visible = not holster
+
+func resident(i):
+ var root = Node3D.new()
+ var y = (i%3)*6
+ var x = (1 if i%2 else -1)*(randf_range(15,19) if y else randf_range(2,7))
+ put(self,root,Vector3(x,y,randf_range(-35,35)))
+ if i==0: root.position = Vector3(-1,0,14.8)
+ var col = [CY,PK,AU,"a46bff","7afe81"][i%5]
+ box(root,Vector3(0,1.11,0),Vector3(0.54,0.7,0.34),["33516c","703457","22534c","383353"][i%4])
+ box(root,Vector3(0,1.68,0),Vector3(0.37,0.41,0.36),"292948")
+ box(root,Vector3(0,1.69,0.19),Vector3(0.38,0.08,0.04),col,2)
+ box(root,Vector3(0,1.4,0),Vector3(0.58,0.08,0.39),col,1)
+ var limbs = []
+ for side in [-1,1]:
+  for arm in [false,true]:
+   var pivot = put(root,Node3D.new(),Vector3(side*(0.36 if arm else 0.15),1.36 if arm else 0.83,0))
+   box(pivot,Vector3(0,-0.19,0),Vector3(0.17,0.4,0.21),"303355")
+   var joint = put(pivot,Node3D.new(),Vector3(0,-0.38,0))
+   box(joint,Vector3(0,-0.19,0),Vector3(0.17,0.4,0.2),"19192c")
+   box(joint,Vector3(0,-0.08,0),Vector3(0.18,0.045,0.21),col,1)
+   limbs.append([pivot,joint])
+ var names = ["Nara","Zita","Ivo","Sil","Vera","Juno","Lex","Mira","Kai","Nova","Hana","Ada"]
+ crowd.append({"node":root,"limbs":limbs,"name":names[i%12]+str(i/12+1),"dir":1,"fear":0.0,"trust":0,"wave":0.0,"cool":0.0,"id":i})
+
+func nearest():
+ var candidate = null
+ var best = 5.5
+ for c in crowd:
+  var d = player.position.distance_to(c.node.position)
+  if d<best:
+   best=d
+   candidate=c
+ return candidate
+
+func lives(dt):
+ greeting -= dt
+ for c in crowd:
+  var n = c.node
+  var dist = n.position.distance_to(player.position)
+  c.cool -= dt
+  c.fear -= dt
+  c.wave -= dt
+  var stop = dist<4 and holster and c.fear<=0
+  if dist<7 and not holster and -cam.global_basis.z.dot((n.position+Vector3.UP-cam.global_position).normalized())>0.94:
+   if c.fear<=0 and greeting<0:
+    say(c.name+"  /  Please, put that away!",3,true)
+    greeting=4
+   c.fear=4
+   c.dir=1 if n.position.z>player.position.z else -1
+  if stop:
+   n.rotation.y = atan2(player.position.x-n.position.x,player.position.z-n.position.z)
+   if greeting<=0 and c.cool<=0 and not waiting:
+    c.wave=2
+    greeting=11
+    c.cool=40
+    say(c.name+"  /  "+("Good to see you again! How did it go?" if c.trust>0 else ["Hey, you! What brings you here?","Hi! Are you looking for someone?","Ever been up on the roof?","Do you like the music here?"][c.id%4]),5,true)
+  else:
+   if abs(n.position.z)>38: c.dir=-signf(n.position.z)
+   n.position.z+=dt*c.dir*(4.6 if c.fear>0 else 1.25)
+   n.rotation.y=0 if c.dir>0 else PI
+  if dist>29: continue
+  for j in 4:
+   var swing = sin(tick*(12 if c.fear>0 else 6)+c.id)*(1 if j in [0,3] else -1)
+   c.limbs[j][0].rotation.x = 2.45 if j==1 and c.wave>0 else (0 if stop else swing*0.49)
+   c.limbs[j][1].rotation.x = (sin(tick*11)*0.55 if j==1 and c.wave>0 else -0.42 if j%2 else maxf(0,swing)*0.55 if not stop else 0.0)
+
+func say(line,seconds=3.0,voice=false):
+ sub.text=line
+ caption=seconds
+ if voice and not muted and OS.get_name()=="Windows" and not voice_thread.is_alive():
+  if voice_thread.is_started(): voice_thread.wait_to_finish()
+  voice_thread.start(speak.bind(line.get_slice("  /  ",1)))
+
+func speak(line):
+ var data = Marshalls.utf8_to_base64(line.left(240))
+ var cmd = "Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $v=$s.GetInstalledVoices()|Where-Object {$_.VoiceInfo.Culture.Name -like 'en-*'}|Select-Object -First 1; if($v){$s.SelectVoice($v.VoiceInfo.Name)}; $s.Speak([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+data+"'))); $s.Dispose()"
+ OS.execute("powershell.exe",["-NoProfile","-NonInteractive","-Command",cmd])
+
+func _exit_tree():
+ if voice_thread.is_started(): voice_thread.wait_to_finish()
+
+func probe():
+ waiting=true
+ if http.request("http://127.0.0.1:8080/v1/models")!=OK: waiting=false
+
+func ask(line):
+ if line.strip_edges().is_empty(): return
+ entry.hide()
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ var who = speaking.name
+ if not history.has(who): history[who]=[]
+ var messages = [{"role":"system","content":"You are "+who+", a curious resident of the neon market in Budapest. Speak very simple English, max 20 words. Respond to Hungarian too. Ask about the visitor. Trust: "+str(speaking.trust)+". If asked for combat help, end with [shield]."}]
+ messages.append_array(history[who])
+ messages.append({"role":"user","content":line})
+ history[who].append(messages.back())
+ var payload = {"model":model,"messages":messages,"max_tokens":100,"chat_template_kwargs":{"enable_thinking":false}}
+ waiting=true
+ say(who+"  /  …",20)
+ if http.request("http://127.0.0.1:8080/v1/chat/completions",["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(payload))!=OK:
+  waiting=false
+  say("Basalt nem elérhető")
+
+func answer(_result,code,_headers,body):
+ waiting=false
+ var data = JSON.parse_string(body.get_string_from_utf8())
+ if code!=200 or not data is Dictionary:
+  say("Qwen offline • E újracsatlakozás")
+  return
+ if data.has("data"):
+  for item in data.data:
+   if "qwen" in str(item.id).to_lower():
+    model=item.id
+    break
+  return
+ if speaking==null or data.get("choices",[]).is_empty(): return
+ var reply = str(data.choices[0].message.content).strip_edges()
+ if "[shield]" in reply:
+  shield=15
+  reply=reply.replace("[shield]","")
+ speaking.trust+=1
+ var mem = history[speaking.name]
+ mem.append({"role":"assistant","content":reply})
+ while mem.size()>8: mem.pop_front()
+ say(speaking.name+"  /  "+reply,7,true)
+
+func tone(freq,duration,volume,noise=0.0):
+ var key = str(freq,duration,noise)
+ if not sounds.has(key):
+  var wav = AudioStreamWAV.new()
+  wav.mix_rate=22050
+  wav.format=AudioStreamWAV.FORMAT_16_BITS
+  var bytes = PackedByteArray()
+  var count = int(duration*22050)
+  bytes.resize(count*2)
+  for i in count:
+   var u = float(i)/count
+   var sample = sin(TAU*freq*i/22050.0*(1.4-0.4*u))*(1-noise)+randf_range(-noise,noise)
+   bytes.encode_s16(i*2,int(sample*30000*pow(1-u,3)))
+  wav.data=bytes
+  sounds[key]=wav
+ var src = AudioStreamPlayer.new()
+ add_child(src)
+ src.stream=sounds[key]
+ src.volume_db=volume
+ src.finished.connect(src.queue_free)
+ src.play()
+
+func beam(a,b,col,thickness=0.04):
+ var d=a.distance_to(b)
+ if d<0.01: return
+ var streak=box(self,(a+b)*0.5,Vector3(thickness,thickness,1),col,5)
+ streak.scale.z=d
+ streak.look_at(b,Vector3.RIGHT if absf(a.y-b.y)>0.99*d else Vector3.UP)
+ var tween=create_tween()
+ tween.tween_property(streak,"scale:x",0.001,0.12)
+ tween.tween_callback(streak.queue_free)
+
+func burst(pos,col,count):
+ for i in count:
+  var shard=box(self,pos,Vector3(0.055,0.055,0.16),col if i%2 else AU,4)
+  var dir=Vector3(randf_range(-1,1),randf_range(-0.2,1.3),randf_range(-1,1))
+  shard.rotation=dir*3
+  var tw=create_tween()
+  tw.tween_property(shard,"position",pos+dir*1.6,0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+  tw.parallel().tween_property(shard,"scale",Vector3.ZERO,0.28)
+  tw.tween_callback(shard.queue_free)
+
+func clear_path(a,b):
+ var q=PhysicsRayQueryParameters3D.create(a,b)
+ q.exclude=[player.get_rid()]
+ return get_world_3d().direct_space_state.intersect_ray(q)
+
+func shoot():
+ delay=[0.102,0.68,1.05][weapon]
+ recoil=1
+ tone([120,64,330][weapon],0.33,-6,0.47)
+ var start=cam.global_position
+ var col=[CY,AU,PK][weapon]
+ for i in [1,10,1][weapon]:
+  var spread=0.088 if weapon==1 else 0.0
+  var dir=(cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1)).normalized()
+  var end=start+dir*90
+  var wall=clear_path(start,end)
+  if wall: end=wall.position
+  var hit=null
+  for f in foes:
+   var delta_pos=f.position-start
+   var along=delta_pos.dot(dir)
+   if along>0 and along<start.distance_to(end) and (delta_pos-dir*along).length()<0.86*f.scale.x:
+    end=start+dir*along
+    hit=f
+  beam(gun.to_global(Vector3(0,0,-0.5)),end,col,0.085 if weapon==2 else 0.025)
+  if hit or wall: burst(end,col,4)
+  for f in foes.duplicate():
+   if f==hit or (weapon==2 and f.position.distance_to(end)<5):
+    f.set_meta("hp",f.get_meta("hp")-[29,17,110][weapon])
+    ret.text="×"
+    if f.get_meta("hp")<=0:
+     burst(f.position,PK,24)
+     foes.erase(f)
+     f.queue_free()
+     kills+=1
+     hp=minf(100,hp+6)
+     tone(55,0.6,-7,0.65)
+     if foes.is_empty(): next_wave=4
+
+func spawn_wave():
+ wave+=1
+ say("HULLÁM  0"+str(wave)+" / 05   •   "+("ŐRSZEM" if wave==5 else "LÉGIRIADÓ"))
+ for i in range(wave+3):
+  var f=Node3D.new()
+  var boss=wave==5 and i==0
+  var pos=player.position+player.global_basis*Vector3((i-wave*0.5-1)*3,2.4,-12-abs(i-3))
+  pos.x=clampf(pos.x,-18,18)
+  pos.z=clampf(pos.z,-41,41)
+  put(self,f,pos)
+  f.set_meta("hp",650 if boss else 85)
+  f.set_meta("cool",1.3+i*0.23)
+  if boss: f.scale=Vector3.ONE*2.1
+  box(f,Vector3.ZERO,Vector3(1,0.64,0.74),"3c2239")
+  box(f,Vector3(0,0,0.4),Vector3(0.76,0.18,0.11),PK,6)
+  for side in [-1,1]:
+   box(f,Vector3(side*0.78,0,0),Vector3(0.44,0.18,0.88),"5d456a").rotation.z=side*0.4
+   box(f,Vector3(side*0.8,-0.16,0),Vector3(0.24,0.13,0.59),AU,3)
+  foes.append(f)
+
+func combat(dt):
+ if wave and foes.is_empty():
+  next_wave-=dt
+  if wave==5:
+   say("ÉGBOLT TISZTA   //   30 drón megsemmisítve   •   Y újra",6)
+   wave=0
+  elif next_wave<=0: spawn_wave()
+ for f in foes:
+  var target=cam.global_position
+  var dir=f.position.direction_to(target)
+  var d=f.position.distance_to(target)
+  f.look_at(target,Vector3.UP,true)
+  var goal=dir*clampf(d-6,-3,3)+Vector3(sin(tick+f.get_index()),0,cos(tick*1.4+f.get_index()))
+  goal.y=target.y+0.65+0.45*sin(tick*3+f.get_index())-f.position.y
+  f.position+=goal*dt
+  var cooldown=f.get_meta("cool")-dt
+  if cooldown<=0 and d<23 and clear_path(f.position,target).is_empty():
+   beam(f.position,target+Vector3.DOWN*0.32,PK)
+   if shield<=0 and dash<2.6:
+    hp-=4
+    hurt=0.26
+    tone(86,0.17,-12,0.3)
+   cooldown=2.3
+  f.set_meta("cool",cooldown)
+ if hp<=0:
+  dead=true
+  sub.text="JELVESZTÉS    //    R • újrakezdés"
+  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _input(e):
+ if entry.visible:
+  if e.is_action_pressed("ui_cancel"):
+   entry.hide()
+   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+  return
+ if dead:
+  if e is InputEventKey and e.pressed and e.keycode==KEY_R: get_tree().reload_current_scene()
+  return
+ if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+  var sens=0.0013 if cam.fov<65 else 0.0024
+  player.rotate_y(-e.relative.x*sens)
+  cam.rotation.x=clampf(cam.rotation.x-e.relative.y*sens,-1.45,1.45)
+ if e is InputEventMouseButton and e.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+  return
+ if not e is InputEventKey or not e.pressed or e.echo: return
+ match e.physical_keycode:
+  KEY_ESCAPE,KEY_P:
+   Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+   sub.text="SZÜNET   /   Kattints a folytatáshoz    F10 • kilépés\nWASD • mozgás    Shift • futás    Space ×2 • dupla ugrás    X • kitérés\nE • beszélgetés    N • beszéd    U • zene    Y • drónharc    L • fegyver"
+  KEY_F10: get_tree().quit()
+  KEY_SPACE:
+   if jumps>0:
+    player.velocity.y=8.6
+    jumps-=1
+    tone(280,0.16,-16)
+  KEY_X:
+   if dash<=0:
+    dash=3
+    tone(148,0.35,-10)
+  KEY_Y:
+   if wave==0:
+    kills=0
+    holster=false
+    equip()
+    spawn_wave()
+   else:
+    for f in foes: f.queue_free()
+    foes.clear()
+    wave=0
+    hp=100
+    say("Drónpróba leállítva")
+  KEY_1,KEY_2,KEY_3:
+   weapon=e.physical_keycode-KEY_1
+   holster=false
+   equip()
+  KEY_L:
+   holster=not holster
+   equip()
+  KEY_N:
+   muted=not muted
+   say("Nara  /  Can you hear me?" if not muted else "Beszéd ki",3,true)
+  KEY_U: music=not music
+  KEY_G:
+   for l in lifts:
+    if Vector2(l.x,l.z).distance_to(Vector2(player.position.x,player.position.z))<2.5:
+     player.position.y=(roundi(player.position.y/6)+1)%3*6+0.1
+     player.velocity=Vector3.ZERO
+     tone(620,0.48,-9)
+     return
+  KEY_E:
+   if waiting: return
+   if model.is_empty():
+    probe()
+    say("Basalt • 127.0.0.1:8080   /   Qwen keresése…")
+    return
+   speaking=nearest()
+   if speaking and holster:
+    entry.clear()
+    entry.show()
+    entry.grab_focus()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    say(speaking.name+"  /  I'm listening.",4,true)
+   else: say("Tedd el a fegyvert [L], és lépj közelebb!")
+
+func _physics_process(dt):
+ if dead or entry.visible or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
+ tick+=dt
+ dash-=dt
+ delay-=dt
+ caption-=dt
+ shield-=dt
+ hurt=maxf(0,hurt-dt)
+ veil.color=Color(1,0.03,0.14,hurt)
+ if caption<=0: sub.text=""
+ var dir=Vector3(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),0,int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
+ if dash>2.8 and dir==Vector3.ZERO: dir=Vector3.FORWARD
+ var move=player.basis*dir.normalized()*(24 if dash>2.8 else 9 if Input.is_physical_key_pressed(KEY_SHIFT) else 5.7)
+ player.velocity.x=move.x
+ player.velocity.z=move.z
+ player.velocity.y-=dt*21
+ player.move_and_slide()
+ if player.is_on_floor(): jumps=2
+ player.position.x=clampf(player.position.x,-29,29)
+ player.position.z=clampf(player.position.z,-44,44)
+ var aiming=Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not holster
+ cam.fov=lerpf(cam.fov,53 if aiming else 80,dt*14)
+ recoil=maxf(0,recoil-dt*7)
+ if recoil==0: ret.text="+"
+ var bob=0.012*sin(tick*13) if dir!=Vector3.ZERO and not aiming else 0
+ gun.position=gun.position.lerp(Vector3(0,-0.113,-0.36) if aiming else Vector3(0.27,-0.23+bob,-0.48),dt*16)
+ gun.rotation.x=recoil*0.09
+ if not holster and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and delay<=0: shoot()
+ lives(dt)
+ combat(dt)
+ if music:
+  beat-=dt
+  if beat<=0:
+   beat+=0.125
+   if step%4==0: tone(61,0.31,-14)
+   if step%4==2: tone(3300,0.08,-25,0.9)
+   if step%2==1: tone([110,110,165,130,98,147,98,82][step/2],0.22,-17)
+   step=(step+1)%16
+ var floor_id=clampi(int((player.position.y+0.2)/6),0,2)
+ hud.text="09   /   "+["KÖDPIAC","NEONÁRKÁD","TETŐKERT"][floor_id]+"     •     "+("QWEN 4" if model else "OFFLINE")+"\n"+("HULLÁM "+str(wave)+"   /   "+str(kills)+" KIÜTÉS" if wave else "SZABAD BARANGOLÁS")
+ info.text="HP   "+str(int(hp))+"     /     "+("PAJZS "+str(ceili(shield)) if shield>0 else "X  "+("KÉSZ" if dash<=0 else str(ceili(dash))))+"     //     "+("L • ELŐVÉTEL" if holster else ["01   PULSE","02   SCATTER","03   NOVA"][weapon])
+ bar.text="1–3  FEGYVER     L  ELRAK     E  BESZÉD     G  LIFT     Y  ARÉNA     P  SÚGÓ     F10  KILÉPÉS"
