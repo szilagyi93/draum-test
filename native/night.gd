@@ -97,7 +97,7 @@ func sign3(pos,words,col,scale_px=0.012,angle=0.0):
  label.text = words
  label.font_size = 70
  label.pixel_size = scale_px
- label.modulate = Color(col)*2.0
+ label.modulate = Color(col)*1.5
  label.outline_size = 7
  label.rotation.y = angle
  return label
@@ -260,6 +260,7 @@ func _ready():
   resident(i)
  is_check="--smoke" in OS.get_cmdline_user_args() or "--photo" in OS.get_cmdline_user_args()
  districts()
+ build_hero()
  setup_ui()
  if not is_check: restore_city()
  scene_ready=true
@@ -321,7 +322,7 @@ func nearest():
  var candidate = null
  var best = 5.5
  for c in crowd:
-  if c.hp<=0 or c.age<18: continue
+  if c.hp<=0 or c.age<18 or player.position.distance_to(c.node.position)>best or not clear_path(player.position+Vector3.UP,c.node.position+Vector3.UP).is_empty(): continue
   var d = player.position.distance_to(c.node.position)
   if d<best:
    best=d
@@ -408,7 +409,7 @@ func lives(dt):
   elif c.hp<50: goal=places[1]
   if n.position.distance_to(goal)<1.25:
    stop=true
-   if c.hp<50: c.hp=95
+   if c.hp<50 and n.position.distance_to(places[1])<2: c.hp=95
    if c.last<=0 and not ally and c.age>=18 and c.fear<=0:
     c.last=15
     for other in crowd:
@@ -500,7 +501,7 @@ func wound(c,amount,kind):
 func say(line,seconds=3.0,voice=false):
  sub.text=line
  caption=seconds
- if voice and not muted and OS.get_name()=="Windows" and not voice_thread.is_alive():
+ if voice and not listening and not muted and OS.get_name()=="Windows" and not voice_thread.is_alive():
   if voice_thread.is_started(): voice_thread.wait_to_finish()
   voice_thread.start(speak.bind(line.get_slice("  /  ",1)))
 
@@ -510,6 +511,7 @@ func speak(line):
  OS.execute("powershell.exe",["-NoProfile","-NonInteractive","-Command",cmd])
 
 func _exit_tree():
+ if mic_thread.is_started(): mic_thread.wait_to_finish()
  if scene_ready and not is_check and not dead: save_city()
  if voice_thread.is_started(): voice_thread.wait_to_finish()
 
@@ -543,7 +545,7 @@ func answer(_result,code,_headers,body):
  var data = parsed.data
  if data.has("data"):
   for item in data.data:
-   if "qwen" in str(item.id).to_lower():
+   if "qwen4" in str(item.id).to_lower().replace("-","").replace(" ","") or str(item.id)=="local-model":
     model=item.id
     break
   return
@@ -687,7 +689,7 @@ func shoot():
     hit=null
     victim=c
   if weapon:
-   beam(gun.to_global(Vector3(0,0,-0.5)),end,col,0.085 if weapon in [3,4,6] else 0.025)
+   beam(rifle.to_global(Vector3(0,0,-0.44)) if body_model.visible else gun.to_global(Vector3(0,0,-0.5)),end,col,0.085 if weapon in [3,4,6] else 0.025)
   if weapon==4: burst(end,AU,9)
   if weapon==3:
    explode(end-dir*0.15,4.6,110)
@@ -760,7 +762,7 @@ func combat(dt):
  for f in foes:
   if f.get_meta("ice")>tick: continue
   var kind=f.get_meta("type")
-  var target=cam.global_position
+  var target=player.position+Vector3.UP*1.52
   var dir=f.position.direction_to(target)
   var d=f.position.distance_to(target)
   if d>0.01 and absf(dir.y)<0.999: f.look_at(target,Vector3.UP,true)
@@ -779,7 +781,7 @@ func combat(dt):
  for bolt in fx.duplicate():
   var dest=bolt.position+bolt.get_meta("velocity")*dt
   var life=bolt.get_meta("ttl")-dt
-  var impact=dest.distance_to(cam.global_position)<0.69
+  var impact=dest.distance_to(player.position+Vector3.UP*1.52)<0.69
   if impact and shield<=0 and dash<2.6:
    hp-=5
    hurt=0.26
@@ -817,7 +819,7 @@ func _input(e):
   KEY_ESCAPE,KEY_P:
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
    caption=0
-   sub.text="SZÜNET   /   Kattints a folytatáshoz    F10 • kilépés\nWASD • mozgás    Shift • futás    Space ×2 • dupla ugrás    X • kitérés\nE • chat   F • társ   N • beszéd   U • zene   Y • harc   L • fegyver   Q • szkenner\nR • lőszer    H • gyógyítás    J • hírek    K • vér    F9 ×2 • új város"
+   sub.text="SZÜNET   /   Kattints a folytatáshoz    F10 • kilépés\nWASD • mozgás    Shift • futás    Space ×2 • dupla ugrás    X • kitérés\nV • nézet   T • mikrofon   E • chat   F • társ   N • beszéd   U • zene   Y • harc   L • fegyver   Q • szkenner\nR • lőszer    H • gyógyítás    J • hírek    K • vér    F9 ×2 • új város"
   KEY_F10: get_tree().quit()
   KEY_SPACE:
    if jumps>0:
@@ -828,6 +830,8 @@ func _input(e):
    if dash<=0:
     dash=2.9 if energy==4 else 3
     tone(148,0.35,-10)
+  KEY_V: first_person=not first_person
+  KEY_T: microphone()
   KEY_F:
    if holster: recruit(nearest())
    else: say("L • tedd el a fegyvert")
@@ -944,6 +948,7 @@ func _physics_process(dt):
  player.position.x=clampf(player.position.x,-29,29)
  player.position.z=clampf(player.position.z,-44,44)
  var aiming=Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not holster
+ follow_camera(aiming,dir!=Vector3.ZERO)
  cam.fov=lerpf(cam.fov,53 if aiming else 80,dt*14)
  recoil=maxf(0,recoil-dt*7)
  if recoil==0: ret.text="+"
@@ -990,8 +995,34 @@ func check_city():
   lives(0.016)
   combat(0.016)
   await get_tree().physics_frame
- assert(kills>0)
- print("CITY_COMBAT_OK ",kills)
+ if kills<1:
+  push_error("Combat did not register a kill")
+  return
+ for idx in [0,4,5,6,7,8]:
+  weapon=idx
+  equip()
+  shoot()
+  shells(0.02)
+ var friend=crowd[1]
+ friend.trust=2
+ recruit(friend)
+ var old_cash=credits
+ for r in relays:
+  player.position=r[0].position
+  interact()
+ if energy!=4 or credits<=old_cash or not friend.id in squad:
+  push_error("Squad or relay error")
+  return
+ var test_c=crowd[2]
+ wound(test_c,120,1)
+ if test_c.hp!=0:
+  push_error("Hit resolution error")
+  return
+ for trial in 14:
+  lives(0.1)
+  district_tick(0.1)
+  await get_tree().physics_frame
+ print("CITY_COMBAT_OK ",kills," RELAYS ",energy-1," SQUAD ",squad.size())
 
 func photo():
  muted=true
@@ -1065,29 +1096,19 @@ var map_open=false
 var minimap=Control.new()
 var objective=Label.new()
 var news=[]
-var cycle=0.0
 var old_hour=-1
 var reset_until=0.0
-var slow=0.0
 var kills_total=0
 var combo=0
 var combo_end=0.0
 var energy=1
 var grenades=[]
-var fog_env
 var day_num=1
 var action_cd=0.0
-var extra_folk=0
-var route_timer=0
-var safe_mode=false
-var talked=null
-var free_mode=true
 var first_person=true
 var body_model=Node3D.new()
 var is_check=false
-var active_relay=0
 var save_timer=8.0
-var attack_mode=false
 var sun=DirectionalLight3D.new()
 var scene_ready=false
 var events=["Ködpiaci éjszaka","Neonárkád • gépek bálja","Tetőkert • fényfesztivál"]
@@ -1409,3 +1430,74 @@ func restore_city():
    energy+=1
  news=state[7]
  kills_total=int(state[8])
+
+var legs=[]
+var rifle=Node3D.new()
+var mic_thread=Thread.new()
+var listening=false
+var mic_id=-1
+
+func build_hero():
+ put(player,body_model,Vector3.ZERO)
+ box(body_model,Vector3(0,1.1,0),Vector3(0.58,0.75,0.41),"253149")
+ box(body_model,Vector3(0,1.65,0),Vector3(0.41,0.42,0.42),"241c32")
+ box(body_model,Vector3(0,1.67,0.02),Vector3(0.43,0.09,0.43),CY,1.4)
+ box(body_model,Vector3(0,1.39,0.04),Vector3(0.64,0.17,0.5),"ff5827",0.85)
+ box(body_model,Vector3(0,1.14,0.25),Vector3(0.43,0.52,0.15),"10132a")
+ for j in 3: box(body_model,Vector3((j-1)*0.07,1.15,0.329),Vector3(0.032,0.28-j*0.04,0.02),CY,2)
+ for side in [-1,1]:
+  var knee=put(body_model,Node3D.new(),Vector3(side*0.16,0.8,0))
+  legs.append(knee)
+  box(knee,Vector3(0,-0.38,0),Vector3(0.24,0.76,0.28),"212445")
+  box(knee,Vector3(0,-0.69,0),Vector3(0.26,0.16,0.32),"131426")
+  box(body_model,Vector3(side*0.37,1.25,-0.18),Vector3(0.21,0.23,0.63),"302d47")
+  box(body_model,Vector3(side*0.37,1.27,0.05),Vector3(0.24,0.23,0.24),"da4526")
+ put(body_model,rifle,Vector3(0.36,1.33,-0.61))
+ box(rifle,Vector3.ZERO,Vector3(0.2,0.22,0.89),"192233")
+ box(rifle,Vector3(0,0.12,0),Vector3(0.07,0.022,0.75),CY,2)
+ body_model.hide()
+
+func follow_camera(aiming,walking):
+ var origin=player.position+Vector3.UP*1.62
+ var third=not first_person and not aiming
+ var dest=origin+cam.global_basis*Vector3(0.78,0.43,3.3) if third else origin
+ if third:
+  var block=clear_path(origin,dest)
+  if block: dest=block.position+block.normal*0.15
+ cam.global_position=dest
+ body_model.visible=third and dest.distance_to(origin)>1.25
+ rifle.visible=not holster
+ gun.visible=not body_model.visible and not holster
+ for j in legs.size():
+  legs[j].rotation.x=sin(tick*11+j*PI)*0.52 if walking else 0.0
+
+func capture():
+ var lines=[]
+ var cmd="Add-Type -AssemblyName System.Speech; $r=New-Object System.Speech.Recognition.SpeechRecognitionEngine; $r.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $r.SetInputToDefaultAudioDevice(); $r.InitialSilenceTimeout=[TimeSpan]::FromSeconds(5); $r.BabbleTimeout=[TimeSpan]::FromSeconds(6); $a=$r.Recognize([TimeSpan]::FromSeconds(6)); if($a){[Console]::Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($a.Text)))}; $r.Dispose()"
+ var result=OS.execute("powershell.exe",["-NoProfile","-NonInteractive","-Command",cmd],lines)
+ var encoded="".join(lines).strip_edges()
+ return Marshalls.base64_to_utf8(encoded) if result==0 and not encoded.is_empty() else ""
+
+func microphone():
+ if OS.get_name()!="Windows" or listening or waiting or model.is_empty() or voice_thread.is_alive():
+  say("Várd meg a mondat végét és a Qwen kapcsolatot!",3)
+  return
+ var c=nearest()
+ if not c or not holster:
+  say("L • tedd el a fegyvert, lépj közelebb!")
+  return
+ mic_id=c.id
+ listening=true
+ say("MIKROFON   /   "+c.name+" • mondj egy rövid mondatot",9)
+ mic_thread.start(capture)
+
+func _process(_dt):
+ if listening and not mic_thread.is_alive():
+  var result=mic_thread.wait_to_finish()
+  listening=false
+  if dead or entry.visible or waiting or not holster or crowd[mic_id].hp<=0 or player.position.distance_to(crowd[mic_id].node.position)>8: return
+  if result.is_empty():
+   say("Nincs felismert beszéd • E billentyűvel írhatsz.")
+  elif Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+   speaking=crowd[mic_id]
+   ask(result)

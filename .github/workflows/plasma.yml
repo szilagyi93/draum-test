@@ -24,7 +24,7 @@ jobs:
           /tmp/godot --headless --import
           timeout 50 /tmp/godot --headless --quit-after 80 -- --smoke 2>&1 | tee /tmp/log
           grep -q CITY_COMBAT_OK /tmp/log
-          ! grep -E 'SCRIPT ERROR|ERROR:' /tmp/log
+          if grep -E 'SCRIPT ERROR|ERROR:' /tmp/log; then exit 1; fi
       - name: Inspect view
         working-directory: native
         continue-on-error: true
@@ -54,7 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          .\Nightfall.ps1 -VerifyOnly
+          cmd.exe /c PLAY.bat -VerifyOnly
+          if ($LASTEXITCODE -ne 0) { throw 'BAT failed' }
       - uses: actions/download-artifact@v4
         with:
           name: PlasmaCity-Windows
