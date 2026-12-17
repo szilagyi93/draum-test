@@ -11,8 +11,21 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját na
 | J | Hírek, családok, lakók és hatórás időugrás |
 | E | Beszélgetés a közelben, ajándék, közös program |
 | G | Helyszíni lehetőség, például vásárlás, munka vagy pihenés |
-| L, 1, 2 | Fegyver elővétele vagy elrakása, fegyverválasztás |
+| L | Fegyver elővétele vagy elrakása |
+| 0, 1, 2 | Ököl, VX–7 puska, S–10 pisztoly |
+| 3, 4, 5 | Lángszóró, gránát, sokkolóbot |
+| Y | Drónpróba indítása vagy leállítása a negyedben |
 | P, Esc | Szünet, visszalépés |
+
+### Fegyverpróba
+
+Nézz egy nyílt tér felé, és nyomd meg az Y-t. Legfeljebb három gyakorlódrón közelít feléd. Három érintés után a próba véget ér. Az utca közben él, a közelben lévők reagálnak a fegyverhasználatra. Bal kattintással támadsz. A lángszóró túlmelegedhet, a sokkolóbot rövid időre megbénítja a célpontot. A gránát pattog, majd 1,15 másodperc után robban. Kattintásonként egyet dobsz, 25 másodpercenként egy pótlódik a három darabos készletből. Jobb gombbal a puskát és a pisztolyt emeled célra.
+
+### Mit tudnak rólad?
+
+A szemtanúk saját emléket őriznek. Találkozáskor legfeljebb két lépésben továbbadhatják, kitől mit hallottak. A forrás és a bizalom mentés után is megmarad. Egy lakó a legutóbbi 14 eseményt és legfeljebb hat, a Qwen által feljegyzett beszélgetési emléket őrzi. E-vel beszélgetéskor láthatod az utolsó három eseményét. A lakók különböző vérmérsékletűek. Van, aki kétkedve fogadja a pletykát, van, aki hamarabb hazamenekül.
+
+Kérhetsz bocsánatot, adhatsz vacsorát és naponta egyszer 10 kredittel támogathatod egy felnőtt lakó tervét. A cél 30 kredit, utána hat adaggal gyarapodik a piac készlete. Két bizalomponttól elsimíthatsz egy műszak miatti vitát, háromtól rákérdezhetsz a lakó titkára. A Qwen nélküli gombos lehetőségek is módosítják a kapcsolatokat.
 
 Egy nap 4 perc 48 másodperc. Minden negyedik napon öregszenek a lakók. A rendszer a találkozásokat, a kapcsolatokat, a születést és az időskori halált egyszerűsítve szimulálja. A lövések elől a civilek menekülnek, sérülést nem kapnak. A játék a böngészőben külön menti a két módot. Ugyanazon a címen és porton visszatérve legfeljebb egy játéknap telik el a távollétedben.
 

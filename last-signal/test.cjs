@@ -306,4 +306,37 @@ for(const gun of ['Digit1','Digit2']){
  assert(parse('{"speech":"Mehetünk.","action":"tea"}',true).action==='tea','city decision')
  assert(parse('{"speech":"Mehetünk.","action":"tea"}').action==='talk','campaign separation')
 }
+{
+ const {settle}=require('./engine.js')
+ for(let slot=0;slot<=5;slot++){
+  const g=settle(createGame())
+  g.action('KeyY');g.action('Digit'+slot)
+  const target=g.actors[0]
+  target.z=[2.5,8,8,5,9,3][slot]
+  for(let j=0;j<90;j++)g.update(1/60,{fire:true})
+  assert(target.hp<=0,'drone hit by '+slot)
+  if(slot===4)assert(g.bombs===2&&g.burst,'one grenade per press')
+  draw(renderer(320,180),g)
+ }
+ const g=settle(createGame())
+ g.action('Digit2');g.update(.016,{fire:true})
+ const nara=g.personById(0),bori=g.personById(1)
+ assert(nara.mem.length===1&&!bori.mem.length,'local witness only')
+ assert(g.gossip(nara,bori)&&!g.gossip(nara,bori),'gossip once')
+ const back=settle(createGame(),g.save())
+ assert(back.personById(1).mem[0].via==='Nara','remember source')
+ assert(!back.gossip(back.personById(0),back.personById(1)),'no duplicate after restore')
+ g.socialChoice(nara,'apology');assert(nara.trust===0,'apology')
+ g.socialChoice(nara,'fund');g.socialChoice(nara,'fund')
+ assert(nara.fund===10&&g.town.credits===50,'once per day')
+ assert(g.socialChoice(nara,'secret')!==nara.secret,'confidence gate')
+ nara.trust=3
+ assert(g.socialChoice(nara,'secret')===nara.secret,'trusted friend')
+ nara.dispute=1;bori.dispute=0;g.socialChoice(nara,'peace')
+ assert(bori.dispute===null&&nara.dispute===null,'peace')
+ assert(parse('{"speech":"Ok","memory":"Találkozót ígért."}',true).memory,'dialog memory')
+ const legacy=JSON.parse(g.save())
+ for(const c of legacy.folk){delete c.mem;delete c.trait}
+ assert(settle(createGame(),JSON.stringify(legacy)).personById(0).mem.length===0,'older saves')
+}
 console.log('PASS')
