@@ -121,4 +121,50 @@ assert(fixed.speech==='Veled megyek.'&&fixed.action==='follow'&&fixed.help&&fixe
 for(const bad of ['','<think>...','{"action":"alarm"}','Várj 42 percet!','Javítva: Igen.']){
  assert(edited(line,bad)===line,'retain original dialogue')
 }
+const cityTest=createGame(),q=cityTest.p
+for(let n=0;n<5;n++){
+ cityTest.load(n)
+ const z=n*72
+ for(const sign of [-1,1]){
+  for(const cross of [12,36,60]){
+   q.x=0;q.z=z+cross
+   for(let i=0;i<116;i++)cityTest.move(q,sign*.25,0)
+   assert(Math.abs(q.x-sign*29)<.01,'crossing '+[n,sign,cross,q.x])
+  }
+  for(let i=0;i<192;i++)cityTest.move(q,0,-.25)
+  assert(q.z===z+12,'outside route '+[n,sign,q.z])
+ }
+ cityTest.phase=1
+ for(const item of cityTest.items){
+  q.x=item.x;q.z=item.z
+  assert(!cityTest.floor(q.x,q.z),'interactable inside wall')
+  cityTest.interact()
+  assert(item.used,'item consumed')
+ }
+ assert(cityTest.phase===2&&cityTest.med===3&&cityTest.evidence.length===n+1,'bonus')
+}
+cityTest.load(0)
+cityTest.action('Space')
+for(let i=0;i<24;i++)cityTest.update(1/60,{Space:true})
+assert(q.y>1.6&&cityTest.ammo===28,'jump without fire')
+cityTest.action('Space')
+for(let i=0;i<42;i++)cityTest.update(1/60)
+assert(q.grounded&&q.y===0,'no double jump')
+q.x=-4;q.z=12
+cityTest.action('Space')
+for(let i=0;i<45;i++)cityTest.update(1/60,{KeyW:i<28})
+assert(q.grounded&&q.y===1.4,'land on cover')
+cityTest.load(0)
+cityTest.update(1/60,{tap:true})
+assert(cityTest.ammo===27,'short click')
+cityTest.action('Digit2')
+for(let i=0;i<14;i++)cityTest.update(1/60,{fire:true})
+assert(cityTest.silenced===9&&cityTest.ammo===27,'pistol')
+cityTest.action('KeyX')
+for(let i=0;i<12;i++)cityTest.update(1/60,{KeyD:true})
+assert(q.x>3&&cityTest.dash>2,'dash')
+cityTest.action('Tab')
+assert(cityTest.mode==='map','district map')
+assert(messages({stage:0,phase:0,history:[],text:'Ki Lili?',allies:[]})[0].content.includes('Nara Lili nővére'),'story')
+
 console.log('PASS')

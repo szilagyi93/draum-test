@@ -27,7 +27,7 @@ function messages(body){
  const [name,role,story,power]=missions[stage]
  const contacts=missions.filter((m,i)=>allies.includes(i)).map(m=>m[0]).join(', ')
  const person=voices[stage]
- const sys='Budapest, 2091. A neved '+name+', a foglalkozásod '+role+'. Magyarul tegezed a játékost. Ezt már elmondtad neki: „'+story+'” Ne ismételd meg kérés nélkül.'+
+ const sys='Budapest, 2091. A Helix lementette 214 ember emlékeit, majd kitörölte őket a fejükből. Az egyik áldozat Lili, Nara húga. Nara Lili nővére. A játékos egy kívülálló segítő. Csak Nara mondhatja Liliről, hogy „a húgom”. A játékos rokonairól nincs információd. A küldetés célja a másolatok visszaszerzése. Ha útbaigazítást kérnek, a relay mezőben szereplő oldalon lévő S jelű szervizkapuval megkerülhető az első terminál. Ha inaktív, ne ajánld. Az evidence mező a játékos által ténylegesen megtalált bizonyítékokat tartalmazza. A neved '+name+', a foglalkozásod '+role+'. Magyarul tegezed a játékost. Ezt már elmondtad neki: „'+story+'” Ne ismételd meg kérés nélkül.'+
  ' A játékos eddigi szövetségesei: '+(contacts||'senki')+'. Küldetésfázis: '+Number(phase)+'. A te lehetőséged: '+power+
  ' '+person+' Jelenlegi állapot és a többiektől hallott hírek: '+JSON.stringify(body.social||{}).slice(0,1200)+
  ' A trust -3 és 3 közti bizalom. Tartsd észben a korábbi tetteket. Dönts önállóan, legfeljebb két rövid magyar mondatban, szerepben. Az aktuális kérésre reagálj. Kizárólag JSON-t adj: {"speech":"Várok itt.","action":"stay","attitude":"neutral","help":false}.'+

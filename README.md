@@ -2,7 +2,7 @@
 
 ![Játékkép a Ködpiacról](last-signal/market.png)
 
-Egyjátékos, váll fölötti cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A három befejezés egyikéhez legalább három összekötő bizalmát kell megszerezned. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
+Egyjátékos, váll fölötti cyberpunk akciódemó magyarul. Az öt negyedben a vállalat által ellopott emlékeket szerzed vissza. A Helix kitörölte Nara húgának, Lilinek és 213 másik embernek az emlékeit. A másolatokat egy konvoj szállítja. A négy befejezés közül a titkosított adáshoz három szövetséges, a Helix leleplezéséhez három bizonyíték kell. A célzott játékidő 10–15 perc, a beszélgetések és az újrapróbálkozások hosszától függően.
 
 ## Windows
 
@@ -22,13 +22,19 @@ Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térké
 | --- | --- |
 | WASD, Shift | Mozgás, futás |
 | Egér, jobb / bal gomb | Nézet, célzás / tüzelés |
-| Bal és jobb nyíl, szóköz | Fordulás és lövés egérzár nélkül |
+| Bal és jobb nyíl | Fordulás egérzár nélkül |
+| Szóköz | Ugrás, feljutás a ládákra és a lépcsős kilátókra |
+| X | Kitérés a mozgás irányába, három másodpercenként |
+| 1 / 2 | VX–7 puska / S–10 hangtompítós pisztoly |
+| Tab | Körzettérkép, jelmagyarázat és megtalált nyom |
 | C vagy bal Ctrl | Lopakodás, alacsony fedezék |
 | F | Csendes kiiktatás közelről, ha az őr nem figyel vagy bénult |
 | Q, H, R | EMP, gyógyítás, újratöltés |
 | E | Beszélgetés, terminál, kijárat |
 | T | Rádió az első beszélgetés után |
 | P, M | Szünet és súgó, hang |
+
+A főutcáról körzetenként három helyen is lefordulhatsz. A két oldalsó utcán az S jelű szervizkapuval kihagyhatod az első terminált. A zöld + orvosi ládát, a sárga ◆ bizonyítékot jelöl. Az E gombbal használhatod őket. A hangtompítós pisztoly öt méteren belül riasztja az őröket, és a távolabbi, gyanútlan őrt egy találattal leterítheti.
 
 Az Üvegkertben és az Archívumban maradj a türkiz zónában, amíg az átvitel befejeződik. A Rozsdatelepen a második töltet után rögtön indulj a kapuhoz. Az Őr pajzsát a generátor kiiktatásával törheted át. A vörös körből azonnal fuss ki.
 
