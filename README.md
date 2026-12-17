@@ -1,27 +1,38 @@
-# Plasma City • Nightfall / District 09
+# Plasma City / Overkill
 
-**PLAY.bat** a frissítő és az indító. Windows 10/11 x64, Git, GitHub CLI és bejelentkezett gh szükséges. Első alkalommal a külön letöltött PLAY.bat a saját mappája alatt létrehozza a PlasmaCity könyvtárat, ha még nincs ott a projekt. Meglévő klónban elég a gyökérben lévő PLAY.bat fájlra kattintani.
+Windowsos Unreal Engine 5.6 FPS-prototípus. Az új projekt az Overkill mappában van. A korábbi Godot-verzió a plasma-native ágon maradt. Qwen és WSL nélkül induló változatnak készült.
 
-A frissítő az origin plasma-native ágat követi, kizárólag gyors előrelépéssel. A forrás újabb lehet az EXE-nél, amíg az Actions dolgozik. Az utolsó sikeres, a helyi ághoz tartozó csomagot használja. Az EXE cseréje előtt egy ideiglenes mappába tölt, a régebbit build/PlasmaCity.previous.exe néven megtartja. Hálózati hiba esetén a már telepített példány indul. A GitHub Actions csomagok idővel lejárhatnak.
+## Első indítás
 
-## Ködpiac
+Git for Windows, Unreal Engine 5.6, Visual Studio 2022 (Game development with C++, MSVC v143 és Windows SDK) szükséges. Egyedi motorútvonalnál állítsd az UE_ROOT változót a motort tartalmazó könyvtárra, például D:\Epic\UE_5.6.
 
-A piac sárga körében ehetsz. A klinika ingyen gyógyít, a műhelyben pénzt kereshetsz. A klub és a liget felgyorsítja az időt. A Helix téren pajzsot kaphatsz. A négy lift körbe jár a piac, az árkád és a tető között. A három arany relét G-vel aktiváld. A szintenkénti térképen piros pont jelzi őket. A három aktiválás jutalma 150 kredit és gyorsabban visszatérő kitérés.
+```powershell
+Set-Location C:\AI\game
+git clone --branch overkill-ue5 --single-branch https://github.com/szilagyi93/draum-test.git PlasmaOverkill
+.\PlasmaOverkill\OVERKILL.bat
+```
+
+Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést kér, fordítja az editor modult, majd az Unreal Python bővítményével előállítja a négy hiányzó anyagot és -game módban indít. A régi Godot-indítók másik játékot nyitnak meg.
+
+- OVERKILL.bat -Offline kihagyja a Git-frissítést.
+- OVERKILL.bat -Package külön Windows Development buildet készít az Overkill\Archive mappába és elindítja. A teljes kimeneti mappát tartsd együtt.
+- Hiba esetén a fordítási kimenetet és az Overkill\Saved\Logs mappát ellenőrizd.
+
+## VOLT 09
+
+Enter után három hullámban 14 ellenfél érkezik. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden kiiktatás 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
 
 | Gomb | Funkció |
 | --- | --- |
-| WASD, egér, Shift, kétszer Space, X | Mozgás, sprint, dupla ugrás, kitérés |
-| V, L, bal / jobb egér | FPS/TPS, fegyver elrakása, tüzelés, célzás |
-| G, Tab, J, Q | Helyszín vagy lift, térkép, hírek, lakók keresése |
-| E, T, F | Elrakott fegyverrel gépelés, egy mondat mikrofonból, társ meghívása vagy elengedése |
-| R, H | 10 kreditért lőszer, kötszer a közeli sérültnek vagy magadnak |
-| 0–3 | Közelharc, Pulse, Scatter, Nova |
-| 4–8 | Lángszóró, gránát, Graviton, Arc, Stasis |
-| Y | Öt drónhullám indítása vagy leállítása |
-| N, U, K | Beszéd, zene, vérhatások |
-| P, F10 | Szünet, kilépés |
-| F9 kétszer | Új város, végleg törli a városmentést |
+| WASD, Shift, dupla Space, X | Mozgás, sprint, dupla ugrás, kitérés |
+| Bal és jobb egérgomb | Tűz és célzás |
+| 1, 2, 3 | Ívelt röppályájú plazmagolyók, lángszóró, duplacsövű |
+| R | Újratöltés, kör végén újrakezdés |
+| P, K | Harc szüneteltetése, véres hatások kapcsolása a következő találatokra |
+| F5, F10 | Pálya újraindítása, kilépés |
 
-A város automatikusan menti a lakókat, a kapcsolatokat, a pénzt, a reléket, a beszélgetéseket és a csapatot. Harc és játékospozíció újraindításkor alaphelyzetbe kerül. Gyerekeket nem lehet megsebezni. A felnőttek halála megmarad. A K csak a vizuális hatást érinti.
+## Ellenőrzés és korlátok
 
-A két társ a szerepe szerint gyógyít, pajzsot ad vagy lő. Qwen nélkül is használhatod őket. AI beszélgetéshez a Basaltban fusson a Qwen 4 a 127.0.0.1:8080 címen. Magyarul is gépelhetsz, a válasz egyszerű angol. Kérd meg a lakót, hogy kísérjen el vagy adjon pajzsot. A T a Windows telepített alapértelmezett beszédfelismerőjét használja, annak nyelvén. A mikrofon és a Windows beszédhang opcionális.
+A GitHub Actions önálló C++ teszteket futtat a fegyverek, az égés, a robbanás és a röppálya szabályaira. Ellenőrzi a PowerShell és a Python szintaxisát és a projekt JSON-ját. Az Unreal fordítást, a megjelenítést és a Windows-csomagolást külön kell tesztelni.
+
+Egy klub, kijelölt rombolható tárgyak, programból összeállított geometrikus karakterek és szintetizált hangok. A tartószerkezet fix. Nincs kész EXE a repóban.

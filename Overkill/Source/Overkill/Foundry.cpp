@@ -4,6 +4,8 @@
 #include "Components/SceneComponent.h"
 #include "Engine/HitResult.h"
 #include "InputCoreTypes.h"
+#include "CollisionShape.h"
+#include "CollisionQueryParams.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -255,7 +257,7 @@ void AFoundryRunner::Tone(float Hz,float Seconds,float Gain,float Noise){
     for(int I=0;I<Count;I++){
         float U=float(I)/Count;
         float B=FMath::Sin(2*PI*Hz*(I/24000.f)*(1.6f-.6f*U));
-        Samples.Add(int16(29000*(1-U)*(1-U)*FMath::Lerp(B,Dice.FRandRange(-1,1),Noise)));
+        Samples.Add(int16(29000*(1-U)*(1-U)*FMath::Lerp(B,Dice.FRandRange(-1.f,1.f),Noise)));
     }
     W->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Count*2);
     if(auto* Audio=UGameplayStatics::SpawnSound2D(this,W,Gain)) Audio->FadeOut(Seconds,0);
@@ -275,7 +277,7 @@ void AFoundryRunner::Debris(UStaticMeshComponent* Part,V Force){
 }
 void AFoundryRunner::Sparks(V Pos,int32 Color,int Count){
     for(int I=0;I<Count && Shots.Num()<290;I++){
-        V Vel=Dice.VRand()*Dice.FRandRange(140,920)+V(0,0,210);
+        V Vel=Dice.VRand()*Dice.FRandRange(140.f,920.f)+V(0,0,210);
         auto* Dot=Piece(Stage->GetRootComponent(),Pos,V(9,2,2),Color,Color==Wine?1:3,false,Vel.Rotation());
         Shots.Add({Pos,Vel,Dice.FRandRange(.12f,.46f),1350,0,4,Dot});
     }
@@ -329,13 +331,16 @@ void AFoundryRunner::Kill(FStreetTarget& Bot,V Force){
     Combo=ComboTime>0?Combo+1:1;
     Score+=100*Combo;
     ComboTime=3;
-    HP=FMath::Min(100.f,HP+8);
-    for(auto* P:Bot.Pieces) if(P) Debris(P,Force+Dice.VRand()*240);
+    if(HP>0) HP=FMath::Min(100.f,HP+8);
+    for(auto* P:Bot.Pieces) if(P){
+        if(Gore) Debris(P,Force+Dice.VRand()*240);
+        else P->DestroyComponent();
+    }
     Bot.Pieces.Reset();
     Sparks(Bot.Pos+V(0,0,96),Gore?Wine:Rose,28);
     Scorch(Bot.Pos+V(0,0,45),Gore);
     Tone(76,.44f,.56f,.62f);
-    if(!Left){ Delay=3.5f; Won=Wave==3; }
+    if(!Left){ Delay=3.5f; Won=Wave==3 && HP>0; }
 }
 void AFoundryRunner::HurtPlayer(float Damage){
     if(HP<=0 || Dash>1.55f || Won) return;

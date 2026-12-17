@@ -22,5 +22,16 @@ int main() {
     assert(!tank.Hit(50,false));
     assert(Night::Blast(100)>100 && Night::Blast(570)==0);
     assert(Night::Fall(0,710,.5f)<-88 && Night::Fall(0,-280,.5f)>0);
+    gear.Select(2);
+    assert(gear.Fire()==12);
+    gear.Fill();
+    gear.Select(0);
+    gear.Step(2);
+    assert(gear.rounds[2]==1 && gear.reload==0);
+    Night::Heat target{100};
+    target.Hit(8,true);
+    target.Step(10);
+    assert(std::abs(target.life-55.6f)<0.001f);
+    assert(Night::WaveSize(1)+Night::WaveSize(2)+Night::WaveSize(3)==14);
     puts("OVERKILL_RULES_OK");
 }
