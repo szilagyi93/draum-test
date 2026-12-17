@@ -7,6 +7,7 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 48 induló lakó s
 | Gomb | Szabad mód |
 | --- | --- |
 | WASD, Shift, Space, V | Séta, futás, ugrás, nézetváltás |
+| Q, X | Visszhangszkenner (18 mp töltés) és fáziskitörés (7 mp töltés) |
 | Tab | Az aktuális szint térképe, liftek és lakók |
 | J | Hírek, családok, lakók és hatórás időugrás |
 | E | Beszélgetés a közelben, ajándék, közös program |
@@ -26,17 +27,19 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 48 induló lakó s
 | K | Véres effektek és látható végtagsérülések be és ki |
 | P, Esc | Szünet, visszalépés |
 
+A P menüben az Új város gomb megerősítés után újraindítja a teljes Ködpiacot. Ezzel az összes kapcsolat, emlék, lakó és hír törlődik.
+
 ### Három bejárható szint
 
-A Ködpiac fölött a Neonárkád játékterme, rádióstúdiója, bárja és kapszulaháza vár. A Tetőkertben üvegház, kilátó, szabadtéri színpad és lakóudvar található. A szintek külön pályák, két közös lifttel. Az indulástól kissé balra előtted keresd a fénykört. A G a következő szintre visz, az R elrakott fegyvernél az előzőre. A felső szintek saját akadályokat és gyalogos útvonalakat kaptak. A szintváltás megszakítja az aktív drónpróbát.
+A Ködpiac fölött a Neonárkád játékterme, rádióstúdiója, bárja és kapszulaháza vár. A Tetőkertben üvegház, kilátó, szabadtéri színpad és lakóudvar található. A szintek külön pályák, két közös lifttel. Az indulástól kissé balra előtted keresd a fénykört. A G a következő szintre visz, az R elrakott fegyvernél az előzőre. A felső szintek saját akadályokat és gyalogos útvonalakat kaptak. A szintváltás megszakítja az aktív drónpróbát. Naponta másik emeleten indul koncert, játéktermi fesztivál vagy tetőkerti csillagest; a lakók odaindulnak, a klubban táncolnak. Q-val türkiz jelölést kapsz a közelben lévő felnőttekről és a kíváncsi lakókról. X rövid fáziskitöréssel ránt ki a tűzvonalból.
 
 A lakók is használják a lifteket. Szabadidőben számít a társaság, a korábbi konfliktusok, a személyiség és a veszélyes helyszínek. A stúdióban vagy az üvegházban műszakot vállalhatsz. A közös programokhoz G-vel csatlakozhatsz. A J megmutatja, ki melyik szinten van. Meglévő mentésnél a játék egyszer ad hozzá 24 új lakót. Az összlétszám születések és halálesetek miatt eltérhet.
 
 ### Megszólítás és veszélyérzet
 
-A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel. Magától megszólíthat. Az E gombbal válaszolhatsz. A lakók egyszerű angol mondatokat használnak. Magyarul és angolul is írhatsz nekik. A Windowsos játékszerver a telepített beszédhangokból készít WAV-ot, lehetőleg angol hanggal. A böngésző a zenével közös hangkimeneten játssza le. Tartalékként helyi böngészőhangot keres. Az I gomb rövid sípolást és angol tesztmondatot indít. Ha csak a sípolást hallod, nézd meg a hangállapotot a bal alsó sarokban. Ha semmit, ellenőrizd a böngészőlap némítását és a Windows hangerőkeverőben a böngésző kimenetét. A Qwen a szöveget állítja elő. A sürgős figyelmeztetésekhez nem kell kivárni a modell válaszát.
+A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel. Magától megszólíthat. Az E gombbal válaszolhatsz. A lakók egyszerű angol mondatokat használnak, rád néznek és integetnek, amikor megszólítanak. A kíváncsiak a személyiségedről és arról kérdeznek, melyik emeletet szereted. A Qwen a szintet, eseményt, munkát és korábbi emlékeket is megkapja, a válaszod pedig módosíthatja a bizalmat és a közös programokat. Magyarul és angolul is írhatsz nekik. A Windowsos játékszerver a telepített beszédhangokból készít WAV-ot, lehetőleg angol hanggal. A böngésző a zenével közös hangkimeneten játssza le. Tartalékként helyi böngészőhangot keres. Az I gomb rövid sípolást és angol tesztmondatot indít. Ha csak a sípolást hallod, nézd meg a hangállapotot a bal alsó sarokban. Ha semmit, ellenőrizd a böngészőlap némítását és a Windows hangerőkeverőben a böngésző kimenetét. A Qwen a szöveget állítja elő. A sürgős figyelmeztetésekhez nem kell kivárni a modell válaszát.
 
-Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segítségért kiálthat. L-lel időben elteheted a fegyvert. A szemtanúk elmenekülnek, a sérültek a klinikára igyekeznek. A felnőtt lakók maradandó sérülést szenvedhetnek és meghalhatnak. Ez a drónpróba közben is érvényes. A K csak a látványt kapcsolja ki. A gyerekek veszély esetén menedékbe vonulnak és nem sebezhetők.
+Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segítségért kiálthat. L-lel időben elteheted a fegyvert. A szemtanúk elmenekülnek, a sérültek a klinikára igyekeznek. A felnőtt lakók maradandó sérülést szenvedhetnek és meghalhatnak. A lángszóró begyújtja a találatot kapó felnőtteket; a lángok és parázs pár másodpercig láthatók, a pánikban lévő lakók menekülnek. A lövések és robbanások nagyobb vérpermetet, tartósabb vérfoltokat és forgó végtagdarabokat hagynak. A karaktereken külön nyak, váll, könyök, csukló, kéz, csípő és térd látszik; járáskor a végtagok mozognak, megszólításkor integetnek. Ez a drónpróba közben is érvényes. A K csak a látványt kapcsolja ki. A gyerekek veszély esetén menedékbe vonulnak és nem sebezhetők.
 
 ### Élő beszélgetés a Ködpiacon
 
