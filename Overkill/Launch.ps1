@@ -1,4 +1,4 @@
-param([switch]$Package,[switch]$Offline)
+param([switch]$Package,[switch]$Offline,[switch]$Check)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (!$Offline -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path '..\.git')) {
@@ -8,9 +8,62 @@ if (!$Offline -and (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Pa
     }
 }
 $reg = Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.6' -ErrorAction SilentlyContinue
-$ue = @($env:UE_ROOT, $reg.InstalledDirectory, "$env:ProgramFiles\Epic Games\UE_5.6") |
-    Where-Object { $_ -and (Test-Path "$_\Engine\Build\BatchFiles\Build.bat") } | Select-Object -First 1
-if (!$ue) { throw 'Install Unreal Engine 5.6 and Visual Studio 2022 Game development with C++ (Windows SDK). For custom paths set UE_ROOT.' }
+$roots = @($env:UE_ROOT, $reg.InstalledDirectory, "$env:ProgramFiles\Epic Games\UE_5.6")
+$list = "$env:ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+if (Test-Path -LiteralPath $list) {
+    try {
+        $apps = (Get-Content -LiteralPath $list -Raw -Encoding UTF8 | ConvertFrom-Json).InstallationList
+        foreach ($app in $apps) {
+            if ($app.AppName -like 'UE_*') {
+                Write-Host "Epic: $($app.AppName) - $($app.InstallLocation)"
+                if ($app.AppName -eq 'UE_5.6') { $roots += $app.InstallLocation }
+            }
+        }
+    } catch { Write-Warning "Nem olvashato: $list" }
+}
+foreach ($disk in [IO.DriveInfo]::GetDrives()) {
+    if ($disk.DriveType -eq 'Fixed' -and $disk.IsReady) {
+        foreach ($dir in 'Epic Games','Program Files\Epic Games','Games\Epic Games','Games','UnrealEngine','') {
+            $roots += "$($disk.Name)$dir\UE_5.6"
+        }
+    }
+}
+$ue = $null
+foreach ($root in ($roots | Where-Object { $_ } | Select-Object -Unique)) {
+    if (!(Test-Path -LiteralPath "$root\Engine\Build\BatchFiles\Build.bat" -PathType Leaf)) { continue }
+    try { $v = Get-Content -LiteralPath "$root\Engine\Build\Build.version" -Raw | ConvertFrom-Json }
+    catch { Write-Warning "Hianyzo Build.version: $root"; continue }
+    if ($v.MajorVersion -ne 5 -or $v.MinorVersion -ne 6) { Write-Warning "Eltero UE verzio: $root"; continue }
+    if (!(Test-Path -LiteralPath "$root\Engine\Binaries\Win64\UnrealEditor.exe") -or
+        !(Test-Path -LiteralPath "$root\Engine\Binaries\Win64\UnrealEditor-Cmd.exe")) {
+        Write-Warning "Hianyos editor: $root"; continue
+    }
+    $ue = $root
+    break
+}
+$vswhere = [Environment]::GetFolderPath('ProgramFilesX86') + '\Microsoft Visual Studio\Installer\vswhere.exe'
+$vs = $null
+if (Test-Path -LiteralPath $vswhere) {
+    $vs = & $vswhere -products '*' -version '[17.8,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
+}
+if ($vs) { Write-Host "VS 2022 C++: $vs" }
+else { Write-Warning 'VS 2022 C++ nem talalhato. Visual Studio Installer > Game development with C++ (MSVC v143).' }
+$kits = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -ErrorAction SilentlyContinue).KitsRoot10
+$sdk = $null
+if ($kits) {
+    $sdk = Get-ChildItem "$kits\Include" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' -and [version]$_.Name -ge [version]'10.0.19041.0' -and (Test-Path "$($_.FullName)\um\Windows.h") -and (Test-Path "$kits\Lib\$($_.Name)\um\x64\kernel32.lib") } |
+        Sort-Object Name -Descending | Select-Object -First 1
+}
+if ($sdk) { Write-Host "Windows SDK: $($sdk.Name)" }
+else { Write-Warning 'Windows SDK nem talalhato. Visual Studio Installer > Windows 10/11 SDK.' }
+if (!$ue) {
+    Write-Host 'UE 5.6 nem talalhato. Epic Games Launcher > Unreal Engine > Library > + > 5.6 > Install.'
+    Write-Host 'Egyedi mappa eseten CMD pelda: set "UE_ROOT=D:\Epic Games\UE_5.6"'
+    exit 2
+}
+Write-Host "UE 5.6: $ue"
+if ($Check) { exit 0 }
 $bin = "$ue\Engine\Binaries\Win64"
 $tools = "$ue\Engine\Build\BatchFiles"
 $project = "$PSScriptRoot\Overkill.uproject"

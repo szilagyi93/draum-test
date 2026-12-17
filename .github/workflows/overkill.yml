@@ -19,3 +19,21 @@ jobs:
           [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path Overkill/Launch.ps1).Path,[ref]$null,[ref]$errors)
           if ($errors) { throw ($errors | Out-String) }
           Get-Content Overkill/Overkill.uproject -Raw | ConvertFrom-Json
+  launcher:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $env:ProgramData = "$env:RUNNER_TEMP\Mock Epic"
+          $root = "$env:RUNNER_TEMP\Custom Engine"
+          $list = "$env:ProgramData\Epic\UnrealEngineLauncher"
+          New-Item -ItemType Directory -Force -Path $list,"$root\Engine\Build\BatchFiles","$root\Engine\Binaries\Win64"
+          @{InstallationList=@(@{AppName='UE_5.6';InstallLocation=$root})} | ConvertTo-Json -Depth 4 | Set-Content "$list\LauncherInstalled.dat" -Encoding UTF8
+          New-Item -ItemType File -Path "$root\Engine\Build\BatchFiles\Build.bat","$root\Engine\Binaries\Win64\UnrealEditor.exe","$root\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+          foreach ($minor in 7,6) {
+            @{MajorVersion=5;MinorVersion=$minor} | ConvertTo-Json | Set-Content "$root\Engine\Build\Build.version"
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Overkill\Launch.ps1 -Offline -Check
+            if ($minor -eq 7 -and $LASTEXITCODE -ne 2) { throw 'Expected version rejection' }
+            if ($minor -eq 6 -and $LASTEXITCODE -ne 0) { throw 'Expected discovery' }
+          }
