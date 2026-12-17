@@ -153,18 +153,24 @@ function windowsVoice(line){
  if(spoken.has(line))return Promise.resolve(spoken.get(line))
  if(process.platform!=='win32'||rendering>=2)return Promise.reject(Error('VOICE_UNAVAILABLE'))
  return new Promise((resolve,reject)=>{
-  const child=spawn('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',sayScript],{windowsHide:true,stdio:['pipe','pipe','ignore'],timeout:9000})
+  const child=spawn('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',sayScript],{windowsHide:true,stdio:['pipe','pipe','ignore']})
   rendering++
-  let encoded=''
-  child.stdout.on('data',part=>{encoded+=part.toString('ascii')})
-  child.stdin.on('error',()=>{})
-  child.on('error',reject)
-  child.on('close',code=>{
-   rendering--
-   const wav=Buffer.from(encoded.trim(),'base64')
-   if(code!==0||wav.length<128||wav.toString('ascii',0,4)!=='RIFF')return reject(Error('WINDOWS_VOICE'))
+  let encoded='',settled=false
+  const finish=(error,wav)=>{
+   if(settled)return
+   settled=true;clearTimeout(watchdog);rendering--
+   if(error){child.kill();reject(error);return}
    if(spoken.size>=24)spoken.delete(spoken.keys().next().value)
    spoken.set(line,wav);resolve(wav)
+  }
+  const watchdog=setTimeout(()=>finish(Error('WINDOWS_VOICE_TIMEOUT')),7000)
+  child.stdout.on('data',part=>{encoded+=part.toString('ascii')})
+  child.stdin.on('error',()=>{})
+  child.on('error',error=>finish(error))
+  child.on('close',code=>{
+   const wav=Buffer.from(encoded.trim(),'base64')
+   if(code!==0||wav.length<128||wav.toString('ascii',0,4)!=='RIFF')return finish(Error('WINDOWS_VOICE'))
+   finish(null,wav)
   })
   child.stdin.end(Buffer.from(line,'utf8').toString('base64'))
  })
@@ -189,7 +195,7 @@ async function handle(req,res){
    res.writeHead(200,{'Content-Type':((req.url==='/'||req.url==='/music')?'text/html':'text/javascript')+'; charset=utf-8','Cache-Control':'no-store'})
    return res.end(content)
   }
-  if(req.method==='GET'&&req.url==='/health')return send(200,{model:await modelId()})
+  if(req.method==='GET'&&req.url==='/health')return send(200,{model:await modelId(),voice:process.platform==='win32'?'WINDOWS SAPI':'BROWSER EN'})
   if(req.method==='POST'&&req.url==='/speak')return await voiceRoute(req,res,send)
   if(req.method==='POST'&&req.url==='/listen')return await transcribe(req,res,send)
   if(req.method!=='POST'||req.url!=='/talk'||req.headers.origin!==root||!req.headers['content-type']?.startsWith('application/json'))return send(404,{})
