@@ -91,3 +91,19 @@ test('only autonomous requests use the free gateway, with one pre-delivery fallb
     config.freeAlbEnabled = original;
   }
 });
+
+
+test('autonomous charging chooses only a routeable known post and rests if none can be reached', async (t) => {
+  const { decideActivity } = await import('../scripts/ai/utility.js');
+  const { getProfile } = await import('../scripts/ai/npc-profiles.js');
+  const profile = getProfile('sable');
+  const needs = { energy: 0.1, stress: 0.1, social: 0.1, curiosity: 0.1 };
+  const ctx = { knownPlaces: ['charger_west', 'charger_east'], reachableChargers: ['charger_east'] };
+  const reachable = decideActivity(profile, needs, { x: 0, y: 0.8, z: 0 }, ctx);
+  t.expect(reachable.activity).toBe('charge');
+  t.expect(reachable.target).toBe('charger_east');
+  const none = decideActivity(profile, needs, { x: 0, y: 0.8, z: 0 },
+    { ...ctx, reachableChargers: [] });
+  t.expect(none.activity).toBe('rest');
+  t.expect(['charger_west', 'charger_east'].includes(none.target)).toBe(false);
+});
