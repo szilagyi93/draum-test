@@ -129,7 +129,16 @@ function weapon(g){
   }
   if(g.weapon===0)return
   const x=.163-.12*swing,y=-.077+.08*swing
-  if(g.weapon===4){
+  if(g.weapon>=6){
+   const color=[0xff65eb,0x65ffe3,0x659aff][g.weapon-6]
+   part(x,y-.05,.56,.14,.12,.38,black)
+   for(let j=0;j<g.weapon-4;j++){
+    const a=j*TAU/(g.weapon-4)+t*1.7
+    part(x+.071*sin(a),y+.061*cos(a),.63,.036,.035,.28,edge)
+    part(x+.071*sin(a),y+.061*cos(a),.51,.039,.037,.025,color,true)
+   }
+   orb(x,y,.51,g.charge?.018:.043,color)
+  }else if(g.weapon===4){
    part(x,y,.435,.096,.126,.104,0x495747,false,.3)
    for(let j=-1;j<2;j++)part(x,y+j*.033,.435,.1,.012,.11,j?black:gold,true,.3)
    part(x,y+.075,.435,.045,.032,.05,metal)
@@ -669,7 +678,7 @@ function createGame(seed=7){
   g.credits-=cost;g.record('buyer','Vásároltál a helyi piacon.',[0,1,0,0,0]);g.noise('link');return true
  }
  function scare(x,z,r){
-  if(g.town)for(const c of g.town.folk)if(!c.dead&&dist(c,{x,z})<r&&clear({x,z},c))c.panicUntil=g.town.time+10
+  if(g.town)for(const c of g.town.folk)if(!c.dead&&dist(c,{x,z})<r&&clear({x,z},c))g.frighten(c,{x,z})
   for(const c of g.crowd)if(Math.hypot(c.x-x,c.z-z)<r){
    c.panic=5;c.direction=c.z>z?1:-1
   }
@@ -738,7 +747,7 @@ function createGame(seed=7){
   g.actors.push(o);return o
  }
  g.load=n=>{
-  Object.assign(g,{weapon:1,hand:1,swing:0,heat:0,cooling:false,bombs:3,resupply:25,thrown:[],flames:[],burst:null})
+  Object.assign(g,{pulse:null,charge:0,weapon:1,hand:1,swing:0,heat:0,cooling:false,bombs:3,resupply:25,thrown:[],flames:[],burst:null})
   g.ads=g.raise=g.pitch=0;g.aim=false
   g.stage=n
   walls=map.walls.filter(w=>Math.abs(w.z-(n*72+35))<43+w.d/2)
@@ -944,7 +953,7 @@ function createGame(seed=7){
   if(k==='Space'&&p.grounded){p.vy=8.6;p.grounded=false;g.noise('tick')}
   if(k==='KeyE')g.interact()
   if(k==='KeyX'&&g.dash<=0){g.dash=3;g.boost=.18;g.noise('emp')}
-  if(/^Digit[0-5]$/.test(k)){
+  if(/^Digit[0-8]$/.test(k)){
    g.weapon=Number(k.at(-1));g.quiet=g.weapon===2;g.holstered=false;g.reload=g.swing=0;g.noise('reload')
    g.say(g.weaponName(),1)
   }
@@ -963,8 +972,8 @@ function createGame(seed=7){
    g.say('EMP · 15 m',1)
   }
  }
- g.weaponName=()=>['ÖKÖL','VX–7','S–10','LÁNGSZÓRÓ','GRÁNÁT','SOKKOLÓBOT'][g.weapon]
- g.counter=()=>[g.hand===1?'BAL':'JOBB',g.ammo+' / 28',g.silenced+' / 10',(g.cooling?'HŰTÉS ':'')+Math.round(g.heat*100)+'%',g.bombs+' / 3'+(g.bombs<3?' · +1 '+Math.ceil(g.resupply)+'s':''),'ÍVKISÜLÉS'][g.weapon]
+ g.weaponName=()=>['ÖKÖL','VX–7','S–10','LÁNGSZÓRÓ','GRÁNÁT','SOKKOLÓBOT','GRAVITON','VILLÁMLÁNC','IDŐZÁR'][g.weapon]
+ g.counter=()=>g.weapon>=6?(g.charge?g.charge.toFixed(1)+' s':'KÉSZ'):[g.hand===1?'BAL':'JOBB',g.ammo+' / 28',g.silenced+' / 10',(g.cooling?'HŰTÉS ':'')+Math.round(g.heat*100)+'%',g.bombs+' / 3'+(g.bombs<3?' · +1 '+Math.ceil(g.resupply)+'s':''),'ÍVKISÜLÉS'][g.weapon]
  g.target=()=>{
   const cam=g.camera()
   let best=null,err=1e5
@@ -1087,9 +1096,51 @@ function createGame(seed=7){
  function wallHit(a,x,y,z){
   return walls.some(w=>slab(a.x,a.y,a.z,x-a.x,y-a.y,z-a.z,w.x,w.h/2,w.z,w.w/2,w.h/2,w.d/2)<=1)
  }
+ function special(id,start,s,c){
+  if(g.charge>0)return
+  const list=targets().filter(o=>!o.npc&&o.hp>0)
+  const point=o=>({x:o.x,y:o.y!=null?o.y+1.22:1.22,z:o.z})
+  const reach=id===6?8:18
+  const aimed=list.filter(o=>{
+   const dx=o.x-p.x,dz=o.z-p.z,forward=dx*s+dz*c,d=dist(p,o)
+   return d<=reach&&forward>d*(id===6?.58:.965)&&Math.abs(start.y+forward*g.pitch-1.25)<1.55&&!wallHit(start,o.x,1.22,o.z)
+  }).sort((a,b)=>dist(p,a)-dist(p,b))
+  const col=[0xff65eb,0x65ffe3,0x659aff][id-6]
+  g.charge=[2.5,4,7][id-6];g.rate=.35;g.swing=.33;g.noise('zap')
+  const center=aimed[0]?point(aimed[0]):{x:p.x+6*s,z:p.z+6*c,y:1.25}
+  if(!aimed.length&&wallHit(start,center.x,center.y,center.z))return
+  const effect=g.pulse={id,col,start,center,time:g.t,links:[]}
+  const link=(from,o)=>effect.links.push([from,point(o)])
+  g.witness?.(p,12,'kísérleti fegyvert használt',-1)
+  if(id===6){
+   for(const o of aimed){
+    link(start,o)
+    const a=Math.atan2(o.x-p.x,o.z-p.z)
+    for(let n=0;n<16;n++)g.move(o,.25*sin(a),.25*cos(a))
+    o.step=null
+    if(o.civil){g.frighten(o,p);o.stopped=g.town.time+.9}
+    else harm(o,28,1.4)
+   }
+  }else if(id===7){
+   const used=new Set()
+   let from=start,o=aimed[0]
+   while(o&&used.size<4){
+    used.add(o);link(from,o);from=point(o)
+    if(o.civil){g.frighten(o,p);o.stopped=g.town.time+3}
+    else harm(o,46,2)
+    o=list.filter(b=>!used.has(b)&&dist(b,from)<5&&!wallHit(from,b.x,1.22,b.z)).sort((a,b)=>dist(from,a)-dist(from,b))[0]
+   }
+  }else{
+   for(const o of list)if(dist(center,o)<=4.5&&!wallHit(center,o.x,1.22,o.z)){
+    if(o.civil)o.frozen=g.town.time+4
+    else o.stun=Math.max(o.stun||0,4)
+   }
+  }
+ }
  function attack(){
   if(g.rate||g.reload)return
   const id=g.weapon,s=sin(p.a),c=cos(p.a),start={x:p.x,y:p.y+(p.low?1.13:1.55),z:p.z}
+  if(id>=6)return special(id,start,s,c)
   if(id===1||id===2){
    const count=g.ammo+g.silenced
    shot()
@@ -1127,6 +1178,7 @@ function createGame(seed=7){
    g.witness?.(p,fire?12:5,fire?'lángszórót használt':baton?'sokkolóval támadt':'verekedést kezdett',fire?-2:-1)
  }
  function ordnance(dt){
+  g.charge=Math.max(0,g.charge-dt)
   g.swing=Math.max(0,g.swing-dt)
   if(g.cooling||g.rate<=0||g.weapon!==3)g.heat=Math.max(0,g.heat-dt*.42)
   if(g.heat<.1)g.cooling=false
@@ -1320,9 +1372,54 @@ function settle(g,raw){
   c.a=Math.atan2(p.x-c.x,p.z-c.z)
  }
  g.speaker=()=>g.address&&g.address.end>w.time&&!g.address.c.dead&&nearby(g.address.c,10)?g.address.c:null
- function alarm(c){
-  c.until=0;c.step=null
+ // Rank reachable escape routes by distance gained, cover and initial direction.
+ function escapeRoute(c,source){
+  const at=key(c.x,c.z),threat=dist(c,source)
+  let best=-Infinity,goal=sites[c.home]
+  for(let i=0;i<12;i++){
+   const a=i*TAU/12+c.id*.39,d=i%2?9:14
+   const x=Math.round(c.x+sin(a)*d),z=Math.round(c.z+cos(a)*d)
+   if(x< -30||x>30||z<0||z>68||!open[key(x,z)])continue
+   const point={x,z},gain=dist(source,point)-threat
+   if(gain<1)continue
+   const score=gain+(g.clear(source,point,1.1)?0:8)-d*.2
+   if(score>best){best=score;goal=point}
+  }
+  return goal
+ }
+ function alarm(c,source=p){
+  if(c.age<18){shelter(c);return}
+  if(!(c.replan>w.time)){
+   c.escape=escapeRoute(c,source);c.replan=w.time+2.5;c.step=null
+  }
+  c.until=0;c.helping=null;c.care=0
   c.panicUntil=w.time+(c.trait==='óvatos'?22:12)
+ }
+ g.frighten=alarm
+ function dispatch(c){
+  if(c.hp>=80||c.dead||c.age<18||living().some(o=>o.helping===c.id))return
+  const helpers=living().filter(o=>o!==c&&o.age>=18&&o.age<68&&o.hp>=80&&o.helping==null&&
+   (o.job===2||o.trait==='segítőkész'||o.mate===c.id)&&!(o.panicUntil>w.time||o.hands>w.time||o.stopped>w.time))
+  const h=helpers.sort((a,b)=>dist(c,a)-dist(c,b))[0]
+  if(!h)return
+  h.helping=c.id;h.care=0;h.step=null;h.until=h.lookUntil=0
+  h.line='I am coming! Stay with me!';h.since=w.time
+  log(h.name+' segítséget indult nyújtani. Sérült: '+c.name+'.')
+ }
+ function aid(h,dt){
+  if(h.helping==null)return null
+  const c=person(h.helping)
+  if(!c||c.dead||c.hp>=80||h.hp<65){h.helping=null;h.care=0;return null}
+  if(dist(c,h)>1.65||!g.clear(h,c)){h.care=0;return c}
+  h.care+=dt;h.a=Math.atan2(c.x-h.x,c.z-h.z)
+  h.walk=h.dance=h.here=false;c.stopped=w.time+.35
+  if(h.care>=2.4){
+   c.hp=Math.min(100,c.hp+55);c.panicUntil=0;c.stopped=0
+   c.friends[h.id]=h.friends[c.id]=(c.friends[h.id]||0)+3
+   h.helping=null;h.care=0;h.line='You are safe now.';h.since=w.time
+   log(h.name+' elsősegélyt nyújtott. '+c.name+' jobban van.')
+  }
+  return h
  }
  function shelter(c){
   c.hiddenUntil=w.time+24;c.here=false;c.until=0
@@ -1364,8 +1461,12 @@ function settle(g,raw){
     else call(c,'Okay. We can talk now.',2)
    }
   }
+  if(g.town.folk.some(c=>!c.dead&&c.age>=18&&c.panicUntil>w.time&&nearby(c,9))&&!g.speaker()&&g.t>=(g.nextCry||0)){
+   const b=visible.find(c=>c.age>=18&&c.panicUntil>w.time&&dist(c,p)<9)
+   if(b){call(b,['Please, let me go!','I have a family! Please!','Do not hurt me!','Somebody help me!'][b.id%4],2.7,true);g.nextCry=g.t+5}
+  }
   if(armed||g.speaker()||g.t<(g.nextHello||0)||g.t<.65)return
-  const c=visible.filter(c=>c.age>=18&&dist(c,p)<5.5&&facing(p,c)>.36&&facing(c,p)>-.1&&!(c.panicUntil>w.time||c.greeted>w.time||c.stopped>w.time)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
+  const c=visible.filter(c=>c.age>=18&&c.helping==null&&dist(c,p)<5.5&&facing(p,c)>.36&&facing(c,p)>-.1&&!(c.panicUntil>w.time||c.greeted>w.time||c.stopped>w.time)).sort((a,b)=>dist(p,a)-dist(p,b))[0]
   if(!c)return
   const line=c.hp<65?'Help me! I am hurt.':c.mournUntil>w.time?'I miss '+c.mourning+'.':c.trust<0?'I heard about you. Stay back!':c.trust>1?'Good to see you! Want some tea?':c.dispute!=null?'Can you help me? I had a fight.':c.job===0?'Hi! Dinner is '+price()+' credits. Want some?':'Hey! Can we talk?'
   call(c,line,5);c.greeted=w.time+65;g.nextHello=g.t+14
@@ -1399,16 +1500,17 @@ function settle(g,raw){
   }
   if(g.blood&&!shock){
    const drop=(limb,y)=>g.debris.push({x:at.x,y,z:at.z,vx:random()*4-2,vy:1+random()*3,vz:random()*4-2,life:limb?10:1.6,limb})
-   for(let i=0;i<9;i++)drop(false,at.y)
+   for(let i=0;i<18;i++)drop(false,at.y)
+   c.bleed=w.time+4;c.trail=w.time
    const limb=kind===4&&amount>=65?(side<0?'armL':'armR'):part
    if(limb!=='body'&&[1,2,4].includes(kind)&&!c[limb]){
     c[limb]=true;drop(limb,at.y)
    }
    if(g.debris.length>125)g.debris.splice(0,g.debris.length-125)
-   g.stains.push({x:c.x,z:c.z,size:c.hp?.28:.9,life:26})
+   g.stains.push({x:c.x,z:c.z,size:c.hp?.46:1.24,life:40})
    if(g.stains.length>52)g.stains.shift()
   }
-  if(!c.hp)death(c)
+  if(!c.hp)death(c);else dispatch(c)
  }
  g.mend=c=>{
   if(!c||c.dead||c.age<18||c.hp>=100||!nearby(c,3.5)||!g.med)return false
@@ -1416,6 +1518,10 @@ function settle(g,raw){
   remember(c,story('ellátta a sebeimet',1));call(c,'Thanks for helping me.',2);return true
  }
  g.tickEffects=dt=>{
+  if(g.blood)for(const c of living())if(c.age>=18&&c.bleed>w.time&&c.walk&&c.trail<=w.time){
+   c.trail=w.time+.23;g.stains.push({x:c.x,z:c.z,size:.13+random()*.13,life:16})
+   if(g.stains.length>80)g.stains.shift()
+  }
   g.debris=g.debris.filter(o=>{
    o.vy-=dt*10;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y+=o.vy*dt
    if(o.y<.055){o.y=.055;o.vx=o.vz=o.vy=0;if(!o.limb)o.life=Math.min(o.life,.14)}
@@ -1431,7 +1537,7 @@ function settle(g,raw){
   const event=story(line,delta)
   for(const c of nearby){
    remember(c,event)
-   if(delta<0){c.hands=0;c.lookUntil=0;c.until=0;c.panicUntil=w.time+(c.trait==='óvatos'?22:10);c.line='Run!';c.since=w.time}
+   if(delta<0){c.hands=0;c.lookUntil=0;alarm(c,where);c.line=['Run!','Please! Leave us alone!','Get down!','Help! Someone help!'][c.id%4];c.since=w.time}
   }
   if(delta<0){w.nextAlarm=w.time+9;g.say('Szemtanúk · '+nearby.length+'  /  '+nearby[0].name,2)}
  }
@@ -1534,12 +1640,16 @@ function settle(g,raw){
   return 4
  }
  function walk(c,dt){
+  if(c.frozen>w.time){c.walk=c.dance=c.here=false;return}
   if(c.hiddenUntil>w.time||c.hands>w.time||c.stopped>w.time||(c.lookUntil>w.time&&!(c.panicUntil>w.time))){
    c.walk=c.dance=c.here=false;c.a=Math.atan2(p.x-c.x,p.z-c.z);return
   }
   if(c.hands&&c.hands<=w.time){c.hands=0;alarm(c)}
-  const dest=destination(c),site=dest===-1?p:sites[dest]
-  const goal=dest===-1?p:{x:site.x+(c.id%5-2),z:site.z+(Math.floor(c.id/5)%5-2)}
+  const patient=aid(c,dt)
+  if(patient===c)return
+  const fleeing=c.panicUntil>w.time&&c.escape
+  const dest=patient||fleeing?-2:destination(c),site=dest===-1?p:sites[dest]
+  const goal=patient||fleeing||(dest===-1?p:{x:site.x+(c.id%5-2),z:site.z+(Math.floor(c.id/5)%5-2)})
   c.dest=dest
   const k=key(c.x,c.z),j=field(goal)?.[k]
   c.walk=j!=null&&j>=0&&j!==k&&(dest!==-1||dist(c,p)>1.9)
@@ -1549,7 +1659,7 @@ function settle(g,raw){
   if(c.walk){
    // Finish the current grid edge before turning at a corner.
    if(!c.step||dist(c,c.step)<.01)c.step={x:j%63-31,z:Math.floor(j/63)}
-   const a=Math.atan2(c.step.x-c.x,c.step.z-c.z),m=Math.min(dist(c,c.step),dt*(c.legL||c.legR?.55:1)*(c.panicUntil>w.time?4.6:dest===-1?4:2.55))
+   const a=Math.atan2(c.step.x-c.x,c.step.z-c.z),m=Math.min(dist(c,c.step),dt*((c.legL||c.legR)?.55:1)*(patient?4.8:c.panicUntil>w.time?5.4:dest===-1?4:2.55))
    c.a=a;c.x+=sin(a)*m;c.z+=cos(a)*m
   }else{
    c.step=null
@@ -1638,11 +1748,11 @@ function settle(g,raw){
    w.time+=dt;seconds-=dt
    if(day()!==old)morning()
    for(const c of w.folk)if(!c.dead)walk(c,dt)
-   if(Math.floor(w.time/3)!==slot)social()
+   if(Math.floor(w.time/3)!==slot){social();for(const c of living())if(c.hp<65)dispatch(c)}
   }
  }
  g.describe=c=>c.age<18?'gyerek':c.age>=68?'nyugdíjas':jobs[c.job]
- g.activity=c=>c.hands>w.time?'feltartotta a kezét':c.mournUntil>w.time?'gyászol':c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':c.dest>=6?'otthon':c.paid===day()&&c.dest===c.job&&hour()<15?'dolgozik':['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
+ g.activity=c=>c.frozen>w.time?'időzár':c.helping!=null?c.care?'ellátást ad':'segíteni siet':c.dest===-2&&!(c.panicUntil>w.time)?'pihen':c.hands>w.time?'feltartotta a kezét':c.mournUntil>w.time?'gyászol':c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':c.dest>=6?'otthon':c.paid===day()&&c.dest===c.job&&hour()<15?'dolgozik':['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
  const focus=c=>dist(p,c)-2*cos(Math.atan2(c.x-p.x,c.z-p.z)-p.a)
  g.neighbor=()=>living().filter(c=>c.age>=6&&!(c.hiddenUntil>w.time)&&dist(c,p)<3.4&&g.clear(p,c)).sort((a,b)=>focus(a)-focus(b))[0]
  g.drill=()=>{
@@ -1732,7 +1842,10 @@ function settle(g,raw){
 }
 function drawTown(r,g){
  if(g.blood){
-  for(const s of g.stains)r.box(s.x,.042,s.z,s.size,.012,s.size*.76,0x8c0924,s.x)
+  for(const s of g.stains){
+   r.box(s.x,.042,s.z,s.size,.012,s.size*.76,0x8c0924,s.x)
+   for(let j=1;j<=4;j++)r.box(s.x+sin(j*3.71)*s.size*.57,.045,s.z+cos(j*3.71)*s.size*.57,s.size*.27,.013,s.size*.22,0xab0a24,j)
+  }
   for(const o of g.debris){
    if(o.limb)r.box(o.x,o.y+.05,o.z,.19,.18,.62,0x852435,o.life*3)
    else r.orb(o.x,o.y,o.z,.032,0xbc0520)
@@ -1777,9 +1890,11 @@ function drawTown(r,g){
    }
    continue
   }
+  if(c.helping!=null){r.box(c.x,2.18,c.z,.45,.095,.1,ice,0,true);r.box(c.x,2.18,c.z,.095,.45,.1,ice,0,true)}
+  if(c.frozen>w.time)r.box(c.x,2.12,c.z,.58,.06,.12,0x88ccff,t,true)
   const scale=c.age<18?.42+.027*c.age:1
   const bob=c.dance?.12*Math.abs(sin(w.time*6+c.id)):0
-  human(r,{...c,injury:g.blood,raised:c.hands>w.time,npc:true,scale,y:bob,coat:[0x873953,0x26416b,0x27635f,0x553177,0x8c4a31,0x364459][c.job]},g.t+c.id)
+  human(r,{...c,low:!!c.care||!!(c.panicUntil>w.time&&!c.walk),injury:g.blood&&c.age>=18,raised:c.hands>w.time,npc:true,scale,y:bob,coat:[0x873953,0x26416b,0x27635f,0x553177,0x8c4a31,0x364459][c.job]},g.t+c.id)
  }
 }
 function draw(r,g){
@@ -1862,6 +1977,24 @@ function draw(r,g){
   const a=k*TAU/48
   r.box(g.blast.x+3.6*sin(a),.12,g.blast.z+3.6*cos(a),.48,.2,.12,red,a,true)
  }
+ if(g.pulse){
+  const {id,start,center,col,links,time}=g.pulse,u=t-time
+  if(u<(id===8?4:.46)){
+   const v=id===6?start:center,rad=id===6?u*17:id===8?4.5:.6
+   if(id!==7)for(let i=0;i<48;i++){
+    const a=i*TAU/48
+    r.orb(v.x+sin(a)*rad,.18+.18*sin(4*a+t*7),v.z+cos(a)*rad,.09,col)
+   }
+   if(u<.35)for(const [a,b] of links){
+    let x=a.x,y=a.y,z=a.z
+    for(let j=1;j<=9;j++){
+     const l=j/9,xx=a.x+(b.x-a.x)*l,zz=a.z+(b.z-a.z)*l,yy=a.y+(b.y-a.y)*l+.17*sin(j*18+t*56)
+     r.line3(x,y,z,xx,yy,zz,col,2);x=xx;y=yy;z=zz
+    }
+    r.lamp(b.x,b.y,b.z,1.9,col)
+   }
+  }
+ }
  for(const b of g.thrown){
   r.box(b.x,b.y,b.z,.24,.25,.24,0x36472a,t*9)
   r.orb(b.x,b.y+.14,b.z,.068,red);r.lamp(b.x,b.y,b.z,.78,red)
@@ -1901,6 +2034,7 @@ function draw(r,g){
    const swing=sin(Math.PI*clamp(g.swing/.35,0,1))
    const hand=(x,y,z,w,h,d,col,lit=false)=>r.box(p.x+x*cos(p.a)+z*sin(p.a),p.y+y-(p.low?.38:0),p.z+z*cos(p.a)-x*sin(p.a),w,h,d,col,p.a,lit)
    for(const side of [-1,1])hand(side*.36,1.27,.33+(g.hand===side?.27*swing:0),.2,.23,.46+.35*swing,0x263552)
+   if(g.weapon>=6)hand(.36,1.35,.72,.24,.24,.56,[pink,ice,0x659aff][g.weapon-6],true)
    if(g.weapon===4)hand(.36,1.4,.58,.21,.23,.21,gold,true)
    if(g.weapon===5)hand(.36,1.52,.62+swing*.3,.1,.79,.1,ice,true)
    if(g.weapon===3){hand(.36,1.32,.81,.31,.32,.82,0x322d44);hand(.36,1.32,1.19,.33,.33,.07,0xff6827,true)}

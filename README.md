@@ -14,6 +14,9 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját na
 | L | Fegyver elővétele vagy elrakása |
 | 0, 1, 2 | Ököl, VX–7 puska, S–10 pisztoly |
 | 3, 4, 5 | Lángszóró, gránát, sokkolóbot |
+| 6, 7, 8 | Graviton, villámlánc, időzár |
+| T, B | Mikrofon nyomva tartva, magyar / angol bemenet |
+| U | Csak a zene be és ki |
 | Y | Drónpróba indítása vagy leállítása a negyedben |
 | H | Közeli sérült ellátása, kötszerpótlás a klinikán G-vel |
 | N | Egyszerű angol beszéd be és ki, bekapcsoláskor hangpróba |
@@ -27,7 +30,26 @@ A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel
 
 Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segítségért kiálthat. L-lel időben elteheted a fegyvert. A szemtanúk elmenekülnek, a sérültek a klinikára igyekeznek. A felnőtt lakók maradandó sérülést szenvedhetnek és meghalhatnak. Ez a drónpróba közben is érvényes. A K csak a látványt kapcsolja ki. A gyerekek veszély esetén menedékbe vonulnak és nem sebezhetők.
 
+### Élő beszélgetés a Ködpiacon
+
+Windows alatt a mikrofonos változatot a **MIC.cmd** indítja. A Node.js mellé npm is kell. Első indításkor az indító a játékmappában telepíti a Transformers.js 3.8.1 csomagot, majd a szerver betölti a többnyelvű Whisper Base modellt (onnx-community/whisper-base, q8). Az első letöltéshez internet szükséges. A konzolban várd meg a „Whisper ready” sort. A Qwen 4 továbbra is a Basaltban fusson. A normál START.cmd és a gépelés a beszédcsomag nélkül is működik.
+
+1. Menj oda egy lakóhoz, vagy várd meg, amíg megszólít. Tartsd nyomva a T gombot, engedélyezd a böngészőnek a mikrofont. Ha az első engedélykérés megszakítja a játékot, térj vissza, és nyomd le ismét a T-t.
+2. A „Beszélj!” feliratnál mondd el a kérdésed, majd engedd el a T-t. A B magyar és angol bemenet között vált. A válasz egyszerű angol. Az N az angol beszédhangot kapcsolja.
+3. Felvétel közben az Esc megszakítja a kérést. A felvétel legfeljebb 12 másodperc. A hang kizárólag a helyi játékszerverre megy. A Whisper a processzoron fut. A játék hangfájlt nem ír ki, a felismert szöveg és az NPC emlékei a böngésző helyi mentésében maradhatnak.
+4. Menet közben a város órája jár. Ha messzire mész, a lakó veszélybe kerül vagy menüt nyitsz, a beszélgetés megszakad. A közös program, emlékezet és bizalom ugyanúgy működik, mint az E gombos szöveges módban.
+
+### After Current • eredeti zene
+
+A 96 másodperces, 48 ütemes, fisz-moll zenét a játék helyben állítja elő. A klub környékén és harcban változik a ritmus. Beszéd alatt halkul, felvételkor elnémul. U kapcsolja a zenét, M a teljes hangot. A helyi szerver [zeneoldalán](http://127.0.0.1:8799/music) külön lejátszható és sztereó WAV-ként letölthető. Ha másik portot kaptál, a konzolban megjelenő címet használd.
+
+### Menekülés és elsősegély
+
+A veszélybe került felnőttek több útvonal közül választanak, és előnyben részesítik a takarást. Az ápolók, segítőkész lakók és társak a sérülthöz siethetnek. A türkiz kereszt a segítőt jelöli. Az ellátáshoz el kell érnie a sérültet, és pár másodpercig mellette kell maradnia. A vérnyomok csak felnőtteknél láthatók, a K kikapcsolja őket.
+
 ### Fegyverpróba
+
+A Graviton hátralöki az előtted állókat. A villámlánc legfeljebb négy közeli célpontot ér el. Az időzár négy másodpercre megállítja a hatókörén belüli karaktereket. A három eszköz közös töltési időt használ.
 
 Nézz egy nyílt tér felé, és nyomd meg az Y-t. Legfeljebb három gyakorlódrón közelít feléd. Három érintés után a próba véget ér. Az utca közben él, a közelben lévők reagálnak a fegyverhasználatra. Bal kattintással támadsz. A lángszóró túlmelegedhet, a sokkolóbot rövid időre megbénítja a célpontot. A gránát pattog, majd 1,15 másodperc után robban. Kattintásonként egyet dobsz, 25 másodpercenként egy pótlódik a három darabos készletből. Jobb gombbal a puskát és a pisztolyt emeled célra.
 

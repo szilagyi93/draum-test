@@ -85,17 +85,58 @@ async function polish(turn,stage,model,signal){
   return edited(turn,choice?.message?.content)
  }catch{return turn}
 }
-const assets={'/':'index.html','/engine.js':'engine.js','/play.js':'play.js'}
+const assets={'/score.js':'score.js','/music':'music.html','/':'index.html','/engine.js':'engine.js','/play.js':'play.js'}
+// Local 16 kHz mono PCM. Only one Whisper session, no recordings on disk.
+let recognizer,recognizing=false
+function loadSpeech(){
+ if(!recognizer)recognizer=import('@huggingface/transformers').then(({pipeline})=>
+  pipeline('automatic-speech-recognition','onnx-community/whisper-base',{
+   dtype:'q8',device:'cpu',session_options:{intraOpNumThreads:3}
+  })).catch(err=>{recognizer=null;throw err})
+ return recognizer
+}
+async function transcribe(req,res,send,decode=loadSpeech){
+ if(req.headers.origin!==root||req.headers['content-type']!=='application/octet-stream')return send(403,{})
+ const language=req.headers['x-speech-language']
+ if(!['hu','en'].includes(language))return send(400,{error:'LANGUAGE'})
+ if(recognizing)return send(429,{error:'BUSY'})
+ recognizing=true
+ try{
+  const parts=[];let size=0
+  for await(const part of req){
+   size+=part.length
+   if(size>384000)return send(413,{error:'LONG'})
+   parts.push(part)
+  }
+  if(size<9600||size%2)return send(400,{error:'SHORT'})
+  const pcm=Buffer.concat(parts),samples=new Float32Array(size/2)
+  let peak=0
+  for(let i=0;i<samples.length;i++){
+   samples[i]=pcm.readInt16LE(i*2)/32768
+   peak=Math.max(peak,Math.abs(samples[i]))
+  }
+  if(peak<.008)return send(422,{error:'SILENT'})
+  const asr=await decode()
+  if(res.destroyed)return
+  const result=await asr(samples,{language:language==='hu'?'hungarian':'english',task:'transcribe',max_new_tokens:100})
+  const text=result.text?.trim().slice(0,320)
+  return text?send(200,{text}):send(422,{error:'SILENT'})
+ }catch(e){
+  console.warn('Whisper:',e.message)
+  return send(503,{error:'WHISPER'})
+ }finally{recognizing=false}
+}
 async function handle(req,res){
  const send=(code,v)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
  if('http://'+req.headers.host!==root||req.headers.origin&&req.headers.origin!==root)return send(403,{})
  try{
   if(req.method==='GET'&&Object.hasOwn(assets,req.url)){
    const content=fs.readFileSync(path.join(__dirname,assets[req.url]))
-   res.writeHead(200,{'Content-Type':(req.url==='/'?'text/html':'text/javascript')+'; charset=utf-8','Cache-Control':'no-store'})
+   res.writeHead(200,{'Content-Type':((req.url==='/'||req.url==='/music')?'text/html':'text/javascript')+'; charset=utf-8','Cache-Control':'no-store'})
    return res.end(content)
   }
   if(req.method==='GET'&&req.url==='/health')return send(200,{model:await modelId()})
+  if(req.method==='POST'&&req.url==='/listen')return await transcribe(req,res,send)
   if(req.method!=='POST'||req.url!=='/talk'||req.headers.origin!==root||!req.headers['content-type']?.startsWith('application/json'))return send(404,{})
   let data='';req.setEncoding('utf8')
   for await(const part of req){data+=part;if(data.length>16000)return send(413,{})}
@@ -150,10 +191,17 @@ function start(port=8799){
  server.listen(port,'127.0.0.1',()=>{
   root='http://127.0.0.1:'+server.address().port
   console.log('PLASMA CITY  '+root+'  /  Ctrl+C to stop')
+  console.log('AFTER CURRENT  '+root+'/music')
   console.log('Qwen 4: '+base+'   Check: '+root+'/health')
   if(process.platform==='win32'||process.env.WSL_DISTRO_NAME)
    spawn('rundll32.exe',['url.dll,FileProtocolHandler',root],{windowsHide:true}).on('error',()=>console.log(root))
  })
 }
-if(require.main===module)start()
-module.exports={parse,messages,handle,edited,polish}
+if(require.main===module){
+ start()
+ if(process.argv.includes('--mic')){
+  console.log('Whisper: loading local speech recognition (first start downloads the model)...')
+  loadSpeech().then(()=>console.log('Whisper ready. Hold T to speak.')).catch(e=>console.warn('Whisper:',e.message))
+ }
+}
+module.exports={transcribe,parse,messages,handle,edited,polish}

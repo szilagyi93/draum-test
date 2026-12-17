@@ -383,4 +383,30 @@ for(const gun of ['Digit1','Digit2']){
  back.action('KeyK');assert(!back.blood,'effects toggle')
  assert(messages({city:true,greeting:true,text:'Hello',history:[]})[0].content.includes('simple English'),'English speech')
 }
+{
+ const {settle}=require('./engine.js')
+ for(const slot of [6,7,8]){
+  const game=settle(createGame())
+  game.town.folk=[]
+  game.action('KeyY')
+  const [a,b]=game.actors
+  a.z=6;b.x=2;b.z=7
+  game.action('Digit'+slot);game.update(.016,{fire:true})
+  assert(game.charge>0,'special charge')
+  if(slot===6)assert(a.z>8,'gravity push')
+  if(slot===7)assert(b.hp<70&&game.pulse.links.length>=2,'chain hits another drone')
+  if(slot===8)assert(a.stun>3&&b.stun>3&&a.hp===70,'time lock')
+  draw(renderer(320,180),game)
+ }
+ const city=settle(createGame()),c=city.personById(0)
+ const before=dist(c,city.p)
+ city.frighten(c)
+ city.advanceTown(2)
+ assert(dist(c,city.p)>before,'escape from threat')
+ city.injure(c,50,c,1)
+ const helper=city.residents().find(o=>o.helping===c.id)
+ assert(helper&&helper.age>=18,'adult responder')
+ city.advanceTown(50)
+ assert(c.hp>50&&city.town.log.some(l=>l.includes('elsősegélyt')),'care completed')
+}
 console.log('PASS')
