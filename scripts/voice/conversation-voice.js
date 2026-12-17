@@ -82,6 +82,7 @@ export class ConversationVoice {
 
     this.state = 'idle';
     this.epoch = 0;
+    this.micSession = 0;
     this.sttHandle = null;
     this.micActive = false;
     this.thinking = false;
@@ -112,6 +113,7 @@ export class ConversationVoice {
   /** Open (or reopen) the voice side of a conversation. */
   async openConversation() {
     this.epoch++;
+    this._lastSubmit = { text: '', at: 0 };
     this.thinking = false;
     this.transcribing = false;
     this.speechDetected = false;
@@ -129,6 +131,7 @@ export class ConversationVoice {
 
   /** Close everything: release mic, stop this conversation's audio, cancel work. */
   closeConversation(speakerId) {
+    this.micSession++;
     this.epoch++;
     this.sttHandle?.close();
     this.sttHandle = null;
@@ -146,12 +149,19 @@ export class ConversationVoice {
   }
 
   async openMicSession() {
+    if (this.sttHandle || !this.cb.isServiceAvailable()) return;
+    const session = ++this.micSession;
+    const epoch = this.epoch;
+    const current = () => session === this.micSession && epoch === this.epoch;
     if (this.virtualMic) {
       this.micActive = true; // QA seam: frames are injected via handleMicFrame
     } else {
       try {
         await this.mic.start();
+        if (!current()) return;
       } catch (e) {
+        if (!current()) return;
+        this.mic.stop();
         // denied/unavailable: surface it, stay text-only — never crash, never
         // mark the whole voice system unavailable because of the mic
         this.micError = e?.kind ? e : { kind: 'failed', message: String(e?.message || e) };
@@ -162,10 +172,9 @@ export class ConversationVoice {
     }
     this.micError = null;
     this.micActive = true;
-    const epoch = this.epoch;
     const { handle, ready } = this.client.openStt({
       onVad: (state) => {
-        if (epoch !== this.epoch) return; // stale VAD from a previous conversation
+        if (!current()) return; // stale VAD from a previous conversation
         if (state === 'speech_start') {
           this.speechDetected = true;
           this._recompute();
@@ -176,7 +185,7 @@ export class ConversationVoice {
         }
       },
       onTranscript: (text, meta) => {
-        if (epoch !== this.epoch) return; // stale transcript
+        if (!current()) return; // stale transcript
         this.transcribing = false;
         this.speechDetected = false;
         const trimmed = String(text || '').trim();
@@ -205,11 +214,13 @@ export class ConversationVoice {
         this._recompute();
       },
       onError: (message) => {
-        if (epoch !== this.epoch) return;
+        if (!current()) return;
         this.cb.onDiag?.({ kind: 'service', latencyMs: 0, detail: `stt: ${message}` });
       },
       onClose: () => {
-        if (epoch !== this.epoch) return;
+        if (!current()) return;
+        this.micSession++;
+        if (!this.virtualMic) this.mic.stop();
         // service dropped mid-conversation: degrade to text-only, stay usable
         this.sttHandle = null;
         this.micActive = false;
@@ -218,7 +229,13 @@ export class ConversationVoice {
     });
     this.sttHandle = handle;
     const ok = await ready;
-    if (!ok && epoch === this.epoch) {
+    if (!current()) return;
+    if (!ok) {
+      this.micSession++;
+      handle.close();
+      this.sttHandle = null;
+      this.micActive = false;
+      if (!this.virtualMic) this.mic.stop();
       this.cb.onDiag?.({ kind: 'service', latencyMs: 0, detail: 'stt session never became ready' });
     }
     this._recompute();
@@ -235,6 +252,7 @@ export class ConversationVoice {
         await this.openMicSession();
       }
     } else {
+      this.micSession++;
       this.sttHandle?.close();
       this.sttHandle = null;
       if (!this.virtualMic) this.mic.stop();

@@ -16,14 +16,14 @@ export class PlasmaPlayer extends CharacterBody3D {
     this._mesh = this.$('Plasma');
   }
 
-  /** True while a dialogue panel is open (the keyboard belongs to the text field). */
+  /** Only the full conversation panel captures movement keys. */
   _talking() {
     const dlg = this.tree.find('Dialogue');
-    return !!(dlg && dlg.active);
+    return !!(dlg && dlg.active && !dlg.walking);
   }
 
   physicsProcess(dt) {
-    // while a conversation panel is open the keyboard belongs to the text field:
+    // while typing the keyboard belongs to the text field:
     // movement and jump are gated so typing (or a held key) never steers the player
     const talking = this._talking();
     const cam = this.tree.find('Camera');

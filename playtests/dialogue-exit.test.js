@@ -233,3 +233,42 @@ test('background NPC inference resumes after the conversation ends', MOCK, async
   t.expect(after.id).not.toBe(0); // background inference runs again
   after.cancel();
 });
+test('voice walk releases WASD, writing captures it again and Escape releases the mic', MOCK, async t => {
+  const { dlg, npc } = await convo(t);
+  const player = t.find('Player');
+  const vm = t.find('Voice');
+  vm.setVirtualMic(true);
+  await dlg.toggleMic();
+  t.expect(vm.voice.micActive).toBe(true);
+  t.expect(dlg.walking).toBe(true);
+  player.position.set(0, 1.2, 0);
+  await t.wait(0.3);
+  const start = player.position.clone();
+  t.hold('forward');
+  await t.wait(0.6);
+  t.release('forward');
+  t.expect(player.position.distanceTo(start)).toBeGreaterThan(0.5);
+  document.getElementById('dlg-walk').click();
+  t.expect(dlg.walking).toBe(false);
+  t.expect(player._talking()).toBe(true);
+  t.expect(dlg.npc === npc).toBe(true);
+  esc();
+  t.expect(vm.voice.micActive).toBe(false);
+});
+
+test('a street invitation is optional and continues without a second greeting', MOCK, async t => {
+  const dlg = t.find('Dialogue');
+  const npc = t.find('NPCWest');
+  const vm = installFakeTransport(t);
+  vm.setNpcVoiceEnabled(false);
+  const line = 'A NOIR pultján hagytam a jelvényem.';
+  dlg.calls.show(npc, line);
+  t.expect(dlg.active).toBe(false);
+  t.expect(vm.voice.micActive).toBe(false);
+  dlg.startConversation(npc);
+  t.expect(npc.convo.finalSpeech).toBe(line);
+  t.expect(npc.convo.pending).toBe(false);
+  t.expect(npc.hailing).toBe(false);
+  t.expect(dlg.calls.trail.has(npc.profileId)).toBe(true);
+  esc();
+});

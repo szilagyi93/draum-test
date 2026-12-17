@@ -34,11 +34,14 @@ export class PlasmaCamera extends Camera3D {
         this._dy += e.movementY || 0;
       }
     };
-    this._onDown = () => {
-      // while the conversation panel is open the mouse belongs to the panel:
-      // no pointer capture, no drag. That keeps ESC reaching the page as ONE
-      // press — a browser otherwise consumes the ESC that releases a lock.
-      if (this._dialogue && this._dialogue.active) return;
+    this._onDown = (event) => {
+      // Never request pointer lock while talking. Browsers consume the
+      // first Escape to release it.
+      if (this._dialogue?.active) {
+        // Drag-look in walk mode leaves Esc and the voice controls accessible.
+        this._dragging = this._dialogue.walking && event.button === 0;
+        return;
+      }
       this._dragging = true;
       try {
         canvas.requestPointerLock?.();

@@ -19,6 +19,7 @@ export class MicCapture {
   /** @param deps { onFrame(pcm16, rms), onError({kind,message}), onEnded(reason) } */
   constructor(deps, sharedCtx = null) {
     this.deps = deps;
+    this.generation = 0;
     this.sharedCtx = sharedCtx;
     this.stream = null;
     this.ctx = null;
@@ -35,6 +36,7 @@ export class MicCapture {
   /** Request the mic and start streaming. Rejects with a {kind,message} error. */
   async start() {
     if (this.stream) return;
+    const generation = ++this.generation;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       const err = { kind: 'unsupported', message: 'getUserMedia is not available in this browser' };
       this.deps.onError?.(err);
@@ -51,6 +53,7 @@ export class MicCapture {
         },
       });
     } catch (e) {
+      if (generation !== this.generation) return;
       const name = e?.name ?? '';
       const err =
         name === 'NotAllowedError' || name === 'SecurityError'
@@ -61,10 +64,16 @@ export class MicCapture {
       this.deps.onError?.(err);
       throw err;
     }
+    // Permission may arrive after Escape or after another conversation opened.
+    if (generation !== this.generation) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
     this.stream = stream;
     const track = stream.getAudioTracks()[0];
     if (track) {
       track.onended = () => {
+        if (generation !== this.generation) return;
         this.deps.onEnded?.('microphone track ended');
         this.stop();
       };
@@ -85,6 +94,7 @@ export class MicCapture {
         /* resume deferred */
       }
     }
+    if (generation !== this.generation) return;
     this.source = this.ctx.createMediaStreamSource(stream);
     // The processor must connect to the destination graph to run, but we never
     // want to hear the mic: a zero-gain sink keeps it silent.
@@ -114,6 +124,7 @@ export class MicCapture {
 
   /** Release every mic resource. Safe to call repeatedly. */
   stop() {
+    this.generation++;
     try {
       this.processor?.disconnect();
       this.source?.disconnect();

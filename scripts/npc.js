@@ -308,7 +308,10 @@ export class PlasmaNPC extends CharacterBody3D {
     this._ensureBrain();
     let vx = 0;
     let vz = 0;
-    if (this.mode === 'navigate') {
+    if (this.hailing && !this._commitment && !this.social.active) {
+      const p = this.tree.find('Player')?.position;
+      if (p) this.facing = Math.atan2(p.x - this.position.x, p.z - this.position.z);
+    } else if (this.mode === 'navigate') {
       const r = this._currentAction?.type === 'approach_player'
         ? this._trackPlayer(dt, true)
         : this.navigator.update(dt, this.position, this.speed);
@@ -388,7 +391,7 @@ export class PlasmaNPC extends CharacterBody3D {
     }
 
     // utility decisions (staggered), yielding to commitments and conversation
-    if (!this.convo.active && !this.social.active && t >= this._nextThink) {
+    if (!this.hailing && !this.convo.active && !this.social.active && t >= this._nextThink) {
       this._nextThink = t + this.decisionInterval + this._stagger() * 0.2;
       this._utilityDecide(player, playerNear);
     }
@@ -805,7 +808,7 @@ export class PlasmaNPC extends CharacterBody3D {
   // ---- conversation --------------------------------------------------------
 
   /** The player approached: open a conversation and greet in character. */
-  beginConversation() {
+  beginConversation(opening = '') {
     if (this.convo.active) return;
     this.convo.active = true;
     this.convo.turnCount = 0;
@@ -815,8 +818,14 @@ export class PlasmaNPC extends CharacterBody3D {
     this.convo.streamId = null;
     this._preConvoMode = this.mode; // remember what we were doing (follow, navigate…)
     this._setState('selected');
-    this.mode = 'conversation'; // stand and talk; an action taken mid-chat re-sets the mode
+    // A companion already following the player can keep pace during a walk.
+    this.mode = this._commitment?.kind === 'follow' ? 'follow' : 'conversation';
     this._record('conversation', 'observation', `${this.profile.name} began a conversation with the player`);
+    if (opening) {
+      Object.assign(this.convo, { finalSpeech: opening, lastError: null,
+        streamRaw: '', pending: false, streaming: false, directive: null });
+      return;
+    }
     this._request({ userMessage: greetingPrompt(this.profile), priority: 'player', kind: 'greeting' });
   }
 
@@ -932,6 +941,8 @@ export class PlasmaNPC extends CharacterBody3D {
       messages[0].content += '\nLocal news: ' + story.context(this.profileId) +
         ' Discuss it only if relevant. The player controls the power choice. Never claim to have switched it yourself. Match the language of the latest player message.';
     }
+    const clue = this.tree.find('Dialogue')?.calls?.context(this.profileId);
+    if (clue && this.convo.active) messages[0].content += '\n' + clue;
     const aftermath = this.tree.find('EchoFight')?.outcome;
     if (aftermath && this.convo.active) messages[0].content += '\nDistrict broadcast: ' + aftermath;
     this.convo.directive = hint;

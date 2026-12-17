@@ -17,6 +17,7 @@ export const input = {
   daynight: ['KeyL'],
   quality: ['KeyQ'],
   talk: ['KeyF', 'pad:x'],
+  walkTalk: ['KeyG'],
   voicemic: ['KeyV'],
   siege: ['KeyB'],
   fire: ['mouse:left', 'KeyJ'],

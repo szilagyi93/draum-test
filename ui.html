@@ -31,6 +31,15 @@
   }
 
   /* nearby-citizen focus hint: who the F key will talk to */
+  #street-call {
+    position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+    width: min(440px, 38%); padding: 10px 16px; pointer-events: none;
+    color: #e8fbff; white-space: pre-line; font: 600 13px/1.5 ui-monospace, monospace;
+    background: linear-gradient(110deg, #180d28f5, #031b25ee);
+    border-left: 3px solid #ff568e; box-shadow: 0 6px 24px #01041788;
+  }
+  #street-call::first-line { color: #ff91bb; letter-spacing: 1px; }
+  #street-call:empty { display: none; }
   #walk-progress {
     position: absolute; top: 76px; left: 22px; max-width: 46%; pointer-events: none;
     padding: 8px 12px; color: #b0faff; background: #04121de6; border-left: 2px solid #35e9c1;
@@ -175,6 +184,21 @@
     position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(ellipse at center, transparent 40%, #ff133d 110%);
   }
+  #dlg-walk {
+    color: #82fff3; background: #103238; border: 1px solid #3ab8b2;
+    border-radius: 4px; padding: 4px 9px; font: bold 12px monospace; cursor: pointer;
+  }
+  #dialogue.walking { background: none; pointer-events: none; align-items: flex-end; }
+  #dialogue.walking #dlg-panel {
+    width: min(470px, 52vw); margin: 0 18px 56px 0; pointer-events: auto;
+    background: #03101be6; border-left: 3px solid #38e7c1;
+  }
+  #dialogue.walking #dlg-log { max-height: 84px; }
+  #dialogue.walking #dlg-inputrow, #dialogue.walking #dlg-role,
+  #dialogue.walking #dlg-provider { display: none; }
+  #dialogue.walking #dlg-walk { margin-left: auto; }
+  #dialogue.walking #dlg-hint { color: #a4cbd0; letter-spacing: 0; }
+  #dialogue.walking #dlg-transcript { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>
 <div id="echo-flash"></div>
 <div id="echo-hud"></div>
@@ -182,7 +206,7 @@
 <div id="hints">
   <b>WASD</b> move · <b>SPACE</b> jump · <b>SHIFT</b> sprint<br>
   <b>MOUSE</b> look (click to capture) · <b>WHEEL</b> distance<br>
-  <b>F</b> talk to nearest citizen · <b>V</b> mic · <b>O</b> observatory<br>
+  <b>F</b> talk · <b>G</b> hangos séta · <b>V</b> mic · <b>O</b> observatory<br>
   <b>L</b> day / night · <b>Q</b> quality · <b>M</b> térkép<br>
   <b>B</b> VISSZHANG · harci küldetés a főúton
 </div>
@@ -191,6 +215,7 @@
 <div id="perf"></div>
 
 <div id="case-file"></div>
+<div id="street-call"></div>
 <div id="walk-progress"></div>
 <div id="street-text"></div>
 <div id="npc-focus"></div>
@@ -202,6 +227,7 @@
       <span id="dlg-name"></span>
       <span id="dlg-role"></span>
       <span id="dlg-provider"></span>
+      <button type="button" id="dlg-walk">SÉTA</button>
       <button id="dlg-close" title="Close conversation (Esc)">✕</button>
     </div>
     <div id="dlg-log"></div>

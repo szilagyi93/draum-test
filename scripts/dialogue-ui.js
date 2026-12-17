@@ -1,3 +1,4 @@
+import { StreetCalls } from './ai/street-calls.js';
 import { Blackout } from './ai/blackout.js';
 import { WALK_STOPS, getLocation } from './ai/locations.js';
 import { Node3D, Input } from 'draum';
@@ -33,6 +34,8 @@ export class DialogueUI extends Node3D {
 
   ready() {
     this.active = false;
+    this.walking = false;
+    this._micVersion = 0;
     this.npc = null;
     this._curNpcDiv = null;
     this._wasLocked = false;
@@ -42,6 +45,7 @@ export class DialogueUI extends Node3D {
     this._voiceOn = true;
 
     this.story = new Blackout();
+    this.calls = new StreetCalls(this);
     this.caseEl = this._el('case-file');
     this.choicesEl = this._el('case-choices');
     this.nextCaseUpdate = 0;
@@ -91,6 +95,7 @@ export class DialogueUI extends Node3D {
     window.addEventListener('keydown', this._onEsc, true);
     this.sendEl?.addEventListener('click', () => this.submit(this.inputEl ? this.inputEl.value : '', 'text'));
     this.cancelEl?.addEventListener('click', () => this.npc?.cancelGeneration());
+    this._el('dlg-walk')?.addEventListener('click', () => this._setWalking(!this.walking));
     this.micEl?.addEventListener('click', () => this.toggleMic());
     this.voiceEl?.addEventListener('change', () => {
       this._voiceOn = !!this.voiceEl.checked;
@@ -134,7 +139,10 @@ export class DialogueUI extends Node3D {
     }
     if (p) this._flushVoice();
     this._pendingVoice = { text, t: now };
-    this.after(1.6, () => this._flushVoice()); // node-scoped: dies with the panel
+    const utterance = this._pendingVoice;
+    this.after(1.6, () => {
+      if (this._pendingVoice === utterance) this._flushVoice();
+    });
   }
 
   _flushVoice() {
@@ -170,7 +178,7 @@ export class DialogueUI extends Node3D {
     if (!player) return;
     const story = this.story;
     const door = getLocation('helix_tower_entrance').pos;
-    if (!this.active && story.scan(player, door)) {
+    if ((!this.active || this.walking) && story.scan(player, door)) {
       this.tree.find('NPCEast')?.memory.addObservation('Helix backup access unlocked with Sable’s traceable patrol code.');
     }
     const lines = [];
@@ -248,7 +256,7 @@ export class DialogueUI extends Node3D {
     if (!this.walkEl) return;
     const player = this.tree.find('Player');
     const lines = [];
-    if (!this.active && player) {
+    if ((!this.active || this.walking) && player) {
       for (const npc of this.tree.getNodesInGroup('npc')) {
         if (npc.mode !== 'follow' || !npc.walkStops) continue;
         const remaining = WALK_STOPS.filter(id => !npc.walkStops.includes(id));
@@ -271,7 +279,14 @@ export class DialogueUI extends Node3D {
     if (label !== this.walkEl.textContent) this.walkEl.textContent = label;
   }
 
+  exitTree() {
+    window.removeEventListener('keydown', this._onEsc, true);
+    this.calls?.clear();
+    this.close();
+  }
+
   process() {
+    this.calls.tick();
     this._caseHud();
     this._showWalk();
     const brain = this.tree.find('Brain');
@@ -282,17 +297,20 @@ export class DialogueUI extends Node3D {
       this.toggleMic();
     }
     if (!this.active) {
-      const npc = this._nearestNpc();
+      const npc = this.calls.current?.npc || this._nearestNpc();
       const district = this.tree.find('Megacity');
       const passerby = npc ? null : district?.nearby(this.tree.find('Player')?.position);
-      if (Input.isActionJustPressed('talk')) {
+      const voiceStart = Input.isActionJustPressed('walkTalk');
+      if (voiceStart || Input.isActionJustPressed('talk')) {
         if (npc) {
+          this._oneShotMic = voiceStart && !this._micOn;
+          if (this._oneShotMic) this.toggleMic();
           this.startConversation(npc);
           return;
         }
         if (passerby) district.greet(passerby);
       }
-      this._setFocus(npc);
+      this._setFocus(this.calls.current ? null : npc);
       if (passerby && this._focusEl) {
         this._focusEl.textContent = 'F · Megszólítás  /  ' + passerby.name;
         this._focusEl.style.display = 'block';
@@ -300,6 +318,23 @@ export class DialogueUI extends Node3D {
       return;
     }
     this._setFocus(null);
+    if (this.walking && Input.isActionJustPressed('talk')) {
+      this.close();
+      return;
+    }
+    if (this.walking && this.npc) {
+      const p = this.tree.find('Player')?.position;
+      const n = this.npc.position;
+      const gap = p ? Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z) : 0;
+      if (gap <= 14) this._farSince = null;
+      else this._farSince ??= this.tree.time;
+      if (this._farSince != null && this.tree.time - this._farSince > 4) {
+        this.close();
+        return;
+      }
+      if (this.hintEl) this.hintEl.textContent = Math.ceil(gap) + ' m · ' +
+        (gap > 14 ? 'Hatótávon kívül! Menj közelebb.' : 'WASD · húzd az egeret a nézelődéshez · F / Esc kilépés');
+    }
 
     // provider badge
     if (this.providerEl && brain) {
@@ -328,7 +363,7 @@ export class DialogueUI extends Node3D {
     let color = '#6f93a6';
     const npc = this.npc;
     // physical execution outranks the voice state when an action is running
-    if (npc && (npc.mode === 'navigate' || npc.mode === 'charge' || npc.mode === 'follow') && !npc.convo.streaming) {
+    if (!this.walking && npc && (npc.mode === 'navigate' || npc.mode === 'charge' || npc.mode === 'follow') && !npc.convo.streaming) {
       text = `executing: ${npc.currentActivity}`;
       color = '#7dffb0';
     } else if (!vm || !vm.available) {
@@ -382,10 +417,42 @@ export class DialogueUI extends Node3D {
     if (el.textContent !== text) el.textContent = text;
     if (el.style.color !== color) el.style.color = color;
     if (this.micEl) {
-      const label = this._micOn ? 'MIC ON' : 'MIC OFF';
+      const label = this._micOn && vm?.voice?.micActive ? 'MIC ON' : 'MIC OFF';
       if (this.micEl.textContent !== label) this.micEl.textContent = label;
       this.micEl.style.background = this._micOn ? '#0d5035' : '#3a1526';
       this.micEl.style.color = this._micOn ? '#7dffb0' : '#ff9ad5';
+    }
+  }
+
+  _setWalking(on) {
+    this.walking = !!(this.active && on);
+    this._farSince = null;
+    this.panel?.classList.toggle('walking', this.walking);
+    const button = this._el('dlg-walk');
+    if (button) button.textContent = this.walking ? 'ÍRÁS' : 'SÉTA';
+    if (this.walking) {
+      this.inputEl?.blur();
+      document.activeElement?.blur?.();
+    } else if (this.active) {
+      if (this.hintEl) this.hintEl.textContent = 'Enter · Küldés   Esc · Kilépés   SÉTA · Mozgás beszélgetés közben';
+      this.inputEl?.focus();
+    }
+  }
+
+  async _connectMic(vm, operation) {
+    const version = ++this._micVersion;
+    try {
+      await operation();
+    } catch {
+      if (version !== this._micVersion) return;
+      this._addMsg('system', 'A hangkapcsolat megszakadt.');
+    }
+    if (version !== this._micVersion || !this.active || !this._micOn) return;
+    if (!vm.voice?.micActive) {
+      this._micOn = false;
+      this._setWalking(false);
+      this._addMsg('system', vm.voice?.micError?.message || 'A mikrofon nem elérhető. Írásban folytathatod.');
+      await vm.setMicEnabled(false);
     }
   }
 
@@ -393,32 +460,30 @@ export class DialogueUI extends Node3D {
     const vm = this._vm();
     if (!vm) return;
     this._micOn = !this._micOn;
-    vm.ensureAudio(); // the keypress is the user gesture browsers require
-    await vm.setMicEnabled(this._micOn);
-    if (this._micOn && vm.voice && vm.voice.micError) {
-      // denial/unavailable: flip the toggle back and say so honestly
-      this._micOn = false;
-      this._addMsg('system', vm.voice.micError.message + ' — typing still works.');
-    }
+    vm.ensureAudio();
+    if (this.active) this._setWalking(this._micOn);
+    if (!this._micOn) this._pendingVoice = null;
+    await this._connectMic(vm, () => vm.setMicEnabled(this._micOn));
   }
 
   _setFocus(npc) {
     const el = this._focusEl;
     if (!el) return;
     if (npc) {
-      el.textContent = `F · talk to ${npc.profile.name} — ${npc.profile.role}`;
+      el.textContent = `F · beszéd   G · hang és séta   / ${npc.profile.name} — ${npc.profile.role}`;
       el.style.display = 'block';
     } else {
       el.style.display = 'none';
     }
   }
 
-  _nearestNpc() {
+  _nearestNpc(range = this.talkRange, accept = null) {
     const player = this.tree.find('Player');
     if (!player) return null;
     let best = null;
-    let bestD = this.talkRange;
+    let bestD = range;
     for (const n of this.tree.getNodesInGroup('npc')) {
+      if (accept && !accept(n)) continue;
       const a = player.position, b = n.position;
       if (Math.abs(b.y - a.y) > 2) continue;
       const d = Math.hypot(b.x - a.x, b.z - a.z, b.y - a.y);
@@ -434,9 +499,11 @@ export class DialogueUI extends Node3D {
 
   startConversation(npc) {
     if (this.active || !npc) return;
+    const opening = this.calls.take(npc);
     // the player arriving ends any NPC-to-NPC conversation in progress
     if (npc.social && npc.social.active) npc.endSocialConversation('the player arrived', { cancelSpeech: true });
     this.active = true;
+    this._lastSubmit = { text: '', t: -10 };
     this.npc = npc;
     this._curNpcDiv = null;
 
@@ -458,7 +525,7 @@ export class DialogueUI extends Node3D {
       this.inputEl.value = '';
       this.inputEl.disabled = false;
       // focus after the panel is visible so the caret lands
-      setTimeout(() => this.inputEl && this.inputEl.focus(), 0);
+      this._setWalking(this._micOn);
     }
     if (this.transcriptEl) this.transcriptEl.textContent = '';
     if (this.hintEl) this.hintEl.textContent = 'Esc close · V mic · Walk together  “Kövess engem!” / “Follow me!”';
@@ -469,14 +536,14 @@ export class DialogueUI extends Node3D {
         ? 'Végleges döntés. A klinika műtői vagy a piac emléktára áll le. A Helix tartaléka mindkettőt megmenti, de elárulja Sable-t.'
         : 'A kapcsolóhoz két tanú vallomása kell.');
     }
-    this._curNpcDiv = this._addMsg('npc', '…'); // the greeting streams into this div
-    npc.beginConversation();
+    this._curNpcDiv = this._addMsg('npc', opening || '…');
+    npc.beginConversation(opening);
 
     // open the voice side of the conversation (mic only if the player turned it on)
     const vm = this._vm();
     if (vm) {
       vm.ensureAudio();
-      vm.openConversation(npc).catch(() => {});
+      this._connectMic(vm, () => vm.openConversation(npc));
       if (this.voiceEl) this._voiceOn = this.voiceEl.checked !== false;
       if (this.volEl && vm.playback) vm.setVolume(Number(this.volEl.value) / 100);
     }
@@ -516,7 +583,7 @@ export class DialogueUI extends Node3D {
     }
     this._curNpcDiv = this._addMsg('npc', '…');
     this.npc.submitMessage(text);
-    if (this.inputEl) this.inputEl.focus();
+    if (!this.walking && channel === 'text') this.inputEl?.focus();
   }
 
   cancel() {
@@ -539,10 +606,18 @@ export class DialogueUI extends Node3D {
   close() {
     if (!this.active) return;
     this.active = false;
+    this.calls.next = Math.max(this.calls.next, this.tree.time + 15);
+    this._micVersion++;
+    this._setWalking(false);
     this._pendingVoice = null; // a half-heard fragment must not leak into the next conversation
     // stop the conversation's audio immediately (close = end + silence)
     const vm = this._vm();
     if (vm) vm.closeConversation();
+    if (this._oneShotMic && this._micOn) {
+      this._micOn = false;
+      vm?.setMicEnabled(false);
+    }
+    this._oneShotMic = false;
     if (this.npc) this.npc.endConversation();
     this.npc = null;
     this._curNpcDiv = null;
