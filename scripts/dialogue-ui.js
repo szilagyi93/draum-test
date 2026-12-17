@@ -1,3 +1,4 @@
+import { Blackout } from './ai/blackout.js';
 import { WALK_STOPS, getLocation } from './ai/locations.js';
 import { Node3D, Input } from 'draum';
 import { extractPartialSpeech } from './ai/llm-contract.js';
@@ -40,6 +41,10 @@ export class DialogueUI extends Node3D {
     this._micOn = false;
     this._voiceOn = true;
 
+    this.story = new Blackout();
+    this.caseEl = this._el('case-file');
+    this.choicesEl = this._el('case-choices');
+    this.nextCaseUpdate = 0;
     this.walkEl = this._el('walk-progress');
     this.panel = this._el('dialogue');
     this.nameEl = this._el('dlg-name');
@@ -158,6 +163,87 @@ export class DialogueUI extends Node3D {
     return this.tree.find('Voice') || null;
   }
 
+  _caseHud() {
+    if (!this.caseEl || this.tree.time < this.nextCaseUpdate) return;
+    this.nextCaseUpdate = this.tree.time + 0.15;
+    const player = this.tree.find('Player')?.position;
+    if (!player) return;
+    const story = this.story;
+    const door = getLocation('helix_tower_entrance').pos;
+    if (!this.active && story.scan(player, door)) {
+      this.tree.find('NPCEast')?.memory.addObservation('Helix backup access unlocked with Sable’s traceable patrol code.');
+    }
+    const lines = [];
+    if (story.ending) {
+      lines.push(story.contact ? 'UTÓHANG  /  F' : 'ADÁS VÉGE', story.ending.news);
+    } else {
+      lines.push('ÁRAMADÓSSÁG   /   ' + story.clues.length + ' tanú');
+      if (!story.ready) lines.push('Éjfél előtt eltűntek az energiacellák.\nKérdezz ki két tanút az F gombbal.');
+      else lines.push('Marlow vár. A klinika vagy a piac kap áramot.');
+      if (story.override) lines.push('Helix-tartalék feloldva · Sable kódja követhető');
+      else if (story.canScan) lines.push('Olvasd be a kódot a Helix ajtajánál.');
+      else if (story.ready) lines.push('Másik útért keresd Sable-t és Quillt.');
+    }
+    if (!story.debriefed) {
+      const yaw = this.tree.find('Camera')?.yaw ?? 0;
+      const bearing = (name, x, y, z) => {
+        const dx = x - player.x, dz = z - player.z;
+        const angle = yaw - Math.atan2(-dx, -dz);
+        const arrow = ['↑','↗','→','↘','↓','↙','←','↖'][((Math.round(angle * 4 / Math.PI) % 8) + 8) % 8];
+        const floor = Math.abs(y - player.y) < 2 ? '' : y > player.y ? ' · fent' : ' · lent';
+        return arrow + '  ' + name + '   ' + Math.ceil(Math.hypot(dx, dz)) + ' m' + floor;
+      };
+      if (story.canScan) lines.push(bearing('Helix', ...door));
+      for (const n of this.tree.getNodesInGroup('npc')) {
+        if (!story.options(n.profileId).length) continue;
+        const { x, y, z } = n.position;
+        lines.push(bearing(n.profile.name, x, y, z));
+      }
+    }
+    const label = lines.join('\n');
+    if (this.caseEl.textContent !== label) this.caseEl.textContent = label;
+  }
+
+  _choices() {
+    if (!this.choicesEl) return;
+    this.choicesEl.textContent = '';
+    for (const option of this.story.options(this.npc.profileId)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = option.label;
+      button.addEventListener('click', () => this.submit(option.label));
+      this.choicesEl.appendChild(button);
+    }
+  }
+
+  _caseReply(option, text) {
+    const npc = this.npc;
+    const answer = this.story.choose(npc.profileId, option.key);
+    if (!answer) return;
+    this._pendingVoice = null;
+    npc.cancelGeneration();
+    npc.convo.lastError = null;
+    npc.convo.finalSpeech = answer;
+    npc.convo.turnCount++;
+    npc.memory.addConversation('player', text);
+    npc.memory.addConversation('npc', answer);
+    npc.memory.addObservation(answer);
+    this._curNpcDiv = this._addMsg('npc', answer);
+    this.nextCaseUpdate = 0;
+    this._choices();
+    const ending = this.story.ending;
+    if (ending && option.key !== 'epilogue') {
+      this.tree.find('City')?.blackout(ending);
+      for (const citizen of this.tree.getNodesInGroup('npc')) {
+        const upset = ending.upset.includes(citizen.profileId);
+        citizen.needs.stress = Math.min(1, Math.max(0, citizen.needs.stress + (upset ? 0.35 : -0.15)));
+        citizen.memory.addObservation(ending.news + (upset ? ' Neheztelek a játékosra a döntéséért.' : ' Megkönnyebbültem a döntés után.'));
+      }
+      this._addMsg('system', ending.news);
+    }
+    this._vm()?.speak?.(npc, answer);
+  }
+
   _showWalk() {
     if (!this.walkEl) return;
     const player = this.tree.find('Player');
@@ -186,6 +272,7 @@ export class DialogueUI extends Node3D {
   }
 
   process() {
+    this._caseHud();
     this._showWalk();
     const brain = this.tree.find('Brain');
     // V toggles the mic whenever the text field is NOT focused — focus-aware:
@@ -371,6 +458,12 @@ export class DialogueUI extends Node3D {
     if (this.transcriptEl) this.transcriptEl.textContent = '';
     if (this.hintEl) this.hintEl.textContent = 'Esc close · V mic · Walk together  “Kövess engem!” / “Follow me!”';
     this._addMsg('system', `${npc.profile.name} — ${npc.profile.role}`);
+    this._choices();
+    if (npc.profileId === 'marlow' && !this.story.ending) {
+      this._addMsg('system', this.story.ready
+        ? 'Végleges döntés. A klinika műtői vagy a piac emléktára áll le. A Helix tartaléka mindkettőt megmenti, de elárulja Sable-t.'
+        : 'A kapcsolóhoz két tanú vallomása kell.');
+    }
     this._curNpcDiv = this._addMsg('npc', '…'); // the greeting streams into this div
     npc.beginConversation();
 
@@ -411,6 +504,11 @@ export class DialogueUI extends Node3D {
     if (vm && vm.voice && vm.voice.epoch > 0) vm.voice.typedInterrupt();
     if (this.inputEl) this.inputEl.value = '';
     this._addMsg('player', channel === 'voice' ? `[spoken] ${text}` : text);
+    const option = this.story.match(this.npc.profileId, text);
+    if (option) {
+      this._caseReply(option, text);
+      return;
+    }
     this._curNpcDiv = this._addMsg('npc', '…');
     this.npc.submitMessage(text);
     if (this.inputEl) this.inputEl.focus();

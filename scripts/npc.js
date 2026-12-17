@@ -927,6 +927,11 @@ export class PlasmaNPC extends CharacterBody3D {
       clockText: this._clockLine(),
       slim: prof.slim,
     });
+    const story = this.tree.find('Dialogue')?.story;
+    if (story && this.convo.active) {
+      messages[0].content += '\nLocal news: ' + story.context(this.profileId) +
+        ' Discuss it only if relevant. The player controls the power choice. Never claim to have switched it yourself. Match the language of the latest player message.';
+    }
     this.convo.directive = hint;
     if (hint) {
       this.convo.requestLanguage = parseEnglishDirective(userMessage) ? 'English' : 'Hungarian';

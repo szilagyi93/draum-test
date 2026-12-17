@@ -97,6 +97,22 @@ const BARREL = { src: 'assets/barrel.asset.js' };
 const decal = (name, size, position, opacity = 0.5) =>
   node(MeshInstance3D, { name, mesh: { shape: 'plane', size }, position, material: decalMaterial(opacity), shadows: false });
 
+// Two express lanes over the road. No physics bodies or extra shadow lights.
+function courier(name, direction, stripe) {
+  return node(Node3D, { name, rotation: [0, direction < 0 ? Math.PI : 0, 0] }, [
+    slab([2.9, 0.56, 1.18], [0, 0, 0], MAT.darkPanel),
+    slab([1.54, 0.34, 1], [0.27, 0.42, 0], MAT.darkPanel),
+    lightStrip([0.04, 0.21, 0.91], [1.05, 0.4, 0], '#63caff'),
+    lightStrip([0.04, 0.11, 1], [1.46, 0.08, 0], '#bfffff'),
+    lightStrip([0.04, 0.14, 1], [-1.46, 0.08, 0], '#ff274f'),
+    ...[-1, 1].flatMap(side => [
+      lightStrip([2.6, 0.075, 0.04], [0, 0, side * 0.6], stripe),
+      slab([1.6, 0.27, 0.38], [-0.52, -0.17, side * 0.77], MAT.darkPanel),
+      lightStrip([1.3, 0.055, 0.2], [-0.52, -0.32, side * 0.77], stripe),
+    ]),
+  ]);
+}
+
 export default node(Node3D, { name: 'Main' }, [
   // AI systems first: the shared LLM client + inference queue + Observatory, and
   // the two overlays. NPCs reach them through tree.find('Brain').
@@ -105,6 +121,9 @@ export default node(Node3D, { name: 'Main' }, [
   node(DialogueUI, { name: 'Dialogue' }),
   node(ObservatoryUI, { name: 'ObservatoryUI' }),
   node(City, { name: 'City' }),
+  courier('AirFreight', 1, '#ffb840'),
+  courier('NightCab', -1, '#ff408a'),
+  courier('MedEvac', -1, '#48ffce'),
   node(Quality, { name: 'Quality' }),
   node(Skyline, { name: 'Skyline' }),
   node(WorldEnvironment, {
@@ -210,6 +229,15 @@ export default node(Node3D, { name: 'Main' }, [
   landing('CafeLanding', [-23.2, 3.475, -15.8], [3.2, 0.25, 1.8]),
 
   // ---- helix tower (x -7..2, z -16..-7, h 12.6) ------------------------------
+  // Helix service gate. Flush reader and recessed floor bars leave the doorway clear.
+  slab([0.64, 1.15, 0.18], [-4.25, 1.55, -6.73], MAT.darkPanel),
+  lightStrip([0.48, 0.32, 0.035], [-4.25, 1.76, -6.62], '#ff436e'),
+  ...[0, 1, 2].map(i => lightStrip([0.33 - i * 0.07, 0.035, 0.035], [-4.29, 1.44 - i * 0.09, -6.62], '#ffbb50')),
+  ...[-1, 1].flatMap(side => [
+    lightStrip([0.055, 2.85, 0.05], [-2.5 + side * 1.34, 1.58, -6.76], '#ff436e'),
+    lightStrip([0.055, 0.014, 1.55], [-2.5 + side * 1.34, 0.165, -5.93], '#ff436e'),
+  ]),
+  ...[0, 1, 2, 3].map(i => lightStrip([0.92 + i * 0.28, 0.016, 0.06], [-2.5, 0.165, -6.58 + i * 0.36], '#ffbb50')),
   solid('TowerSolid', [-2.5, 0, -11.5], [
     [[3.2, 6.3, 0.3], [-2.9, 3.15, 4.5]],
     [[3.2, 6.3, 0.3], [2.9, 3.15, 4.5]],

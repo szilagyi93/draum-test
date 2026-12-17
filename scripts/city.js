@@ -22,6 +22,11 @@ export class City extends Node3D {
     this._sun = this.tree.find('Sun');
     this._signLights = this.tree.getNodesInGroup('signlight').map((n) => ({ n, base: n.energy }));
     this._skyline = this.tree.find('Skyline');
+    this._traffic = [
+      { craft: this.tree.find('AirFreight'), speed: 8, offset: 62, height: 7.5, lane: 2 },
+      { craft: this.tree.find('NightCab'), speed: -12, offset: 115, height: 9.5, lane: -2 },
+      { craft: this.tree.find('MedEvac'), speed: -17, offset: 49, height: 6, lane: -1 },
+    ].filter(flight => flight.craft);
     this._grabbed = true;
     this._apply();
   }
@@ -106,6 +111,17 @@ export class City extends Node3D {
 
   process() {
     if (!this._grabbed) this._grab(); // siblings enter after City, so grab them on the first tick
+    const t = this.tree.time;
+    for (const { craft, speed, offset, height, lane } of this._traffic) {
+      // The clinic evacuation starts an extra westbound flight.
+      if (craft.name === 'MedEvac' && this.evacAt == null) {
+        craft.position.set(100, height, lane);
+        continue;
+      }
+      const elapsed = craft.name === 'MedEvac' ? t - this.evacAt : t;
+      const x = ((elapsed * Math.abs(speed) + offset) % 150 - 75) * Math.sign(speed);
+      craft.position.set(x, height + 0.12 * Math.sin(elapsed * 1.7 + lane), lane);
+    }
     if (Input.isActionJustPressed('daynight')) {
       this.night = !this.night;
       this._apply();
@@ -123,6 +139,15 @@ export class City extends Node3D {
     return 0.55;
   }
 
+  blackout(ending) {
+    if (ending.dark === 'ClinicGlow') this.evacAt = this.tree.time;
+    this.darkSign = ending.sign;
+    for (const name of [ending.dark, ending.sign]) {
+      const light = this.tree.find(name);
+      if (light) light.energy = 0;
+    }
+  }
+
   _apply() {
     const scene = this.tree.scene;
     const night = this.night;
@@ -138,7 +163,7 @@ export class City extends Node3D {
     this._world.environmentIntensity = 0;
     this._sun.energy = night ? 0.45 : 3.0;
     this._sun.color = night ? '#8fb4ff' : '#fff2dc';
-    for (const { n, base } of this._signLights) n.energy = base * (night ? 1 : 0.22);
+    for (const { n, base } of this._signLights) n.energy = n.name === this.darkSign ? 0 : base * (night ? 1 : 0.22);
     this._skyline?.setNight(night);
 
     const env = night ? this._envNight : this._envDay;
