@@ -10,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          python3 Overkill/Checks/Shadow.py
           g++ -std=c++20 -Wall -Wextra -Werror Overkill/Checks/Rules.cpp -o rules
           ./rules
           python3 -m py_compile Overkill/MakeMaterials.py

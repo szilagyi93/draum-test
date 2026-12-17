@@ -1618,10 +1618,10 @@ void AFoundryRunner::PaintBurst(const FHitResult& Hit,V Flight,int Dye){
         Dab(Origin+Out*R*.94+Tangent*R*Slant*.48,L,R*.38,Out);
         if(!BodyHit && I%2==0){
             V Point=Origin+Out*R*Dice.FRandRange(1.66f,2.95f);
-            FHitResult Nearby;
-            if(GetWorld()->LineTraceSingleByChannel(Nearby,Point+N*4,Point-N*6,ECC_Visibility,
-                FCollisionQueryParams(NAME_None,false,this)) && Nearby.GetComponent()==Surface)
-                Dab(Nearby.ImpactPoint+N*1.3,L*.34,L*.25,Out);
+            FHitResult PaintSurfaceHit;
+            if(GetWorld()->LineTraceSingleByChannel(PaintSurfaceHit,Point+N*4,Point-N*6,ECC_Visibility,
+                FCollisionQueryParams(NAME_None,false,this)) && PaintSurfaceHit.GetComponent()==Surface)
+                Dab(PaintSurfaceHit.ImpactPoint+N*1.3,L*.34,L*.25,Out);
         }
         if(Shots.Num()<300){
             V Flow=(N*.8+Out)*Dice.FRandRange(110.f,440.f);
