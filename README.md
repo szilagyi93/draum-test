@@ -20,6 +20,8 @@ Menj oda a sárga jelhez, nyomj E-t, és kérdezd Narát a húgáról. A térké
 
 | Billentyű | Művelet |
 | --- | --- |
+| J | Frakciók, hírnév, legutóbbi hírek |
+| G / B | Futár védelme / a banda ajánlatának elfogadása a helyszínen |
 | WASD, Shift | Mozgás, futás |
 | Egér, jobb / bal gomb | Nézet, célzás / tüzelés |
 | Bal és jobb nyíl | Fordulás egérzár nélkül |
@@ -40,7 +42,7 @@ Az Üvegkertben és az Archívumban maradj a türkiz zónában, amíg az átvite
 
 ## AI és ellenőrzés
 
-Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A szerver a szerepet, a küldetés fázisát, a szövetségesek nevét, a legutóbbi nyolc üzenetet és az új szöveget küldi a helyi modellnek. A modell megkapja a közeli őrök számát, a játékos állapotát és a korábbi körzetekből továbbadott hírnevet is. A bizalom, a riadó és a beszélgetés az adott játékban újrapróbálkozáskor is megmarad. Új játék vagy lapfrissítés törli őket.
+Az öt összekötő magyarul válaszol a helyi Qwen 4 modellen keresztül. A szerver a szerepet, a küldetés fázisát, a szövetségesek nevét, a legutóbbi nyolc üzenetet és az új szöveget küldi a helyi modellnek. A modell megkapja a közeli őrök számát, a játékos állapotát és a korábbi körzetekből továbbadott hírnevet is. A bizalom, a riadó és a beszélgetés az adott játékban újrapróbálkozáskor is megmarad. A böngésző helyi mentése lapfrissítés után is megőrzi a fontos emlékeket.
 
 Kérj kíséretet vagy írj saját kérést. Ha a társ elfogadja, követ és hat másodpercenként lebéníthat egy riasztott őrt. T-vel rádión szólhatsz neki, hogy várjon. Körzetenként egyszer 16 másodperces elterelést is kérhetsz. A lövés megszakítja. Fenyegetésre az NPC riaszthatja a közeli őröket. Bocsánatkéréssel újra elnyerheted a bizalmát, de a riasztott őrök tovább keresnek. A Qwen dönt az akcióról, a játék ellenőrzi és hajtja végre. A szabad szöveges válasz önmagában nem vált ki akciót. Az őrök mozgása és harca helyi játékszabályokon alapul. Nincs mikrofonos mód.
 
@@ -51,3 +53,15 @@ A `last-signal` mappában a `node test.cjs` tesztjátékos bemenetekkel végigme
 A lövedékek a csőtől indulnak, repülés közben esnek, az első eltalált akadályon vagy ellenfélen szikráznak. Az őrök piros, a társak zöld bénító, a játékos türkiz vagy arany lövedéket használnak. A rózsaszín a megerősített lövés. A célkereszt közelében lévő őr pillanatnyi helyére rásegít a célzás, a már kilőtt golyó nem követi. Mozgó célpontnál célozz elé, piros lövés elől X-szel térj ki.
 
 A járókelők megriadnak a lövésektől és a becsapódásoktól. A térképen dollárjel mutatja a körzeti kereskedőt. Menj oda és nyomj E-t. Az egységár 40 kredit. A Qwen 4 magyar nyelvű alku során 20 kreditig engedhet. Külön gombbal vehetsz gyógycsomagot vagy 12 lövésre +18 sebzést. A kereskedés offline is elérhető alapáron. Kezdőtőke 60 kredit, egy őr kiiktatása 5, egy bizonyíték felvétele 35 kreditet ér.
+
+## Living District • A gyógyszerszállítmány
+
+Minden körzet első keresztutcájában egy futár és a Varrat találkozik. A Ködpiacon indulás után menj az első kereszteződésig, majd jobbra. A térképen a türkiz F mutatja a futárt. Menj 4,5 méteren belülre, amíg az esemény aktív. G-vel a futár mellé állhatsz, B-vel elfogadhatod a banda ajánlatát. Ha távol maradsz, a futár járőrt hívhat, menekülhet vagy időt nyerhet. A Qwen eseményenként legfeljebb egy rövid kérést kap. Hiányzó modell vagy késő válasz esetén a helyi szabályok döntenek. A J panel jelzi a döntés forrását.
+
+- Az Ellenállás +2 hírnévtől egy extra gyógycsomagot ad a körzet kezdetén.
+- A Piac pozitív pontonként 5 kreditet enged az alapárból, 20 kreditig.
+- A Városőrség pozitív hírnévnél a lezárt esemény után egy közeli riasztott őrt bénító lövedékkel célozhat meg.
+- A Varrat +2 ponttól 12 másodpercig zavarja az őröket a bevetés elején. A lövés megszakítja.
+- A Helix negatív pontonként egy méterrel messzebbről észlel normál mozgáskor.
+
+A játék automatikusan a böngésző localStorage tárhelyére ment. A Folytatás ugyanabban a böngészőprofilban és ugyanazon a címen, azonos porton működik. A körzetet az elejétől játszod újra. A kapcsolatok, lezárt döntések, kreditek, fejlesztések, bizonyítékok, alkuk, összekötőnként az utolsó nyolc és kereskedőnként hat chatüzenet megmarad. A játékállás nincs GitHubra feltöltve. Az Új játék megerősítés után felülírja a mentést. Az oldaladatok törlése a mentést is törli.

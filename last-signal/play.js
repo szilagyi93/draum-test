@@ -3,7 +3,7 @@ const canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false})
 let W=canvas.width,H=canvas.height,r=renderer(W,H),buffer=ctx.createImageData(W,H)
 let g=createGame(),keys={},shown='',model='',pending=null,last=0,muted=false,audio,nextBeat=0,note=0,drag=null
 g.mode='title'
-const help='WASD · mozgás &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb · célzás<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>Tab · térkép &nbsp; X · kitérés &nbsp; 1 / 2 · puska / hangtompítós pisztoly<br>R · tár &nbsp; H · gyógyítás &nbsp; T · rádió &nbsp; P · szünet &nbsp; M · hang'
+const help='WASD · mozgás &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; C · lopakodás / fedezék<br>Egér · nézet &nbsp; bal gomb · lövés &nbsp; jobb gomb · célzás<br>E · használat &nbsp; Q · EMP &nbsp; F · csendes kiiktatás<br>Tab · térkép &nbsp; X · kitérés &nbsp; 1 / 2 · puska / hangtompítós pisztoly<br>R · tár &nbsp; H · gyógyítás &nbsp; T · rádió &nbsp; P · szünet &nbsp; M · hang<br>J · hírek és frakciók &nbsp; G · futár segítése &nbsp; B · alku a bandával'
 function sound(f,end,duration,amp,type='triangle'){
  if(!audio||muted)return
  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime
@@ -26,7 +26,60 @@ function music(){
  if(note%3===0)sound(f*[4,6,8,12][note%4],f*4,.5,.019)
  note++
 }
+const saveKey='plasma.last-signal.world.v1'
+let saved='',started=false,saveError=false,saveAt=0,planning=null
+try{saved=localStorage.getItem(saveKey)||''}catch{saveError=true}
+function checkpoint(){
+ if(!started||g.mode==='end')return
+ try{
+  const next=g.save()
+  if(next!==saved){localStorage.setItem(saveKey,next);saved=next}
+  saveError=false
+ }catch{saveError=true}
+}
+window.addEventListener('pagehide',checkpoint)
+function startFresh(){
+ if(saved&&!confirm('Új játékot kezdesz? Ezzel felülírod a korábbi körzetmentést és az NPC-k emlékeit.'))return
+ g=createGame();g.noise=noise;started=true;resume();checkpoint()
+}
+function restoreWorld(){
+ const next=createGame()
+ if(!next.restore(saved)){$('go').textContent='HIBÁS MENTÉS';return}
+ g=next;g.noise=noise;started=true;resume();g.say('Visszatértél · '+districts[g.stage])
+}
+function book(){
+ const bars=g.factions.map((f,i)=>{
+  const v=g.rep[i]
+  return '<div style="padding:.45cqw .8cqw;background:#131c31;text-align:left;border-left:3px solid '+(v<0?'#ff4875':'#63ffde')+'">'+f+'<b style="float:right">'+(v>0?'+':'')+v+'</b></div>'
+ }).join('')
+ $('card').innerHTML='<small>J / KAPCSOLATOK · '+(saveError?'MENTÉS NEM ELÉRHETŐ':'HELYI KÖRZETMENTÉS')+'</small><h2>Városi hírek</h2><div style="display:grid;grid-template-columns:1fr 1.2fr;gap:1.6cqw;font-size:1.18cqw"><div>'+bars+'<p>Az Ellenállás gyógyszert ad, a Piac enged az árból. A Városőrség fedezhet, a Varrat zavarhatja a Helix őreit. Ha a Helix köröz, messzebbről kiszúrnak.</p></div><div style="text-align:left"><small id="source"></small><div id="events" style="line-height:1.5;max-height:17cqw;overflow:auto"></div></div></div><button id="backJournal">VISSZA</button>'
+ const e=g.incident
+ $('source').textContent=e.rider.name+' · '+(e.source||'Futár')+' · '+({delivery:'Úton',blocked:'Feltartóztatták',done:'Lezárva'})[e.state]
+ for(const line of [...g.journal].reverse()){
+  const entry=document.createElement('p');entry.textContent=line;$('events').append(entry)
+ }
+ if(!g.journal.length)$('events').textContent='Keresd a futárt az első keresztutcában! A Tab térképen a türkiz F jelöli.'
+ $('backJournal').onclick=resume
+}
+// At most one background request per encounter. Player conversations take priority.
+async function planStreet(){
+ const owner=g,e=g.incident
+ if(e.state!=='blocked'||e.plan||e.sent||pending||planning||g.mode!=='play')return
+ e.sent=true
+ const ctrl=new AbortController();planning=ctrl
+ const timer=setTimeout(()=>ctrl.abort(),5500)
+ try{
+  const response=await fetch('/talk',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+   body:JSON.stringify({street:true,stage:g.stage,phase:g.phase,text:'',history:[],allies:g.allies,social:g.social()})})
+  if(response.ok){
+   const v=await response.json()
+   if(owner===g&&!ctrl.signal.aborted)g.tactic(e,v.plan)
+  }
+ }catch{}finally{clearTimeout(timer);if(planning===ctrl)planning=null}
+}
+
 function resume(){
+ started=true
  try{audio=audio||new AudioContext();audio.resume()}catch{}
  if(g.mode==='title'){g.p.a=0;g.t=0}keys={};g.mode='play'
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -111,6 +164,7 @@ function districtMap(){
  }
  for(const i of g.available())icon(i,{kit:'+',file:'◆',relay:'S'}[i.kind],{kit:'#68ff8a',file:'#ffcf55',relay:'#43ffff'}[i.kind])
  icon(g.vendor,'$','#71ff86')
+ if(g.incident.state!=='done')icon(g.incident.rider,'F','#63ffde')
  icon(g.goal(),'◎','#fff')
  const [x,y]=point(g.p.x,g.p.z)
  svg+='<path d="M0 -2.2 L1.6 1.7 L0 1 L-1.6 1.7Z" fill="#fff" transform="translate('+x+' '+y+') rotate('+(g.p.a*180/Math.PI)+')"/></svg>'
@@ -154,6 +208,8 @@ function merchant(){
 function show(){
  if(shown===g.mode)return
  shown=g.mode;keys={};drag=null
+ if(g.mode==='talk'||g.mode==='shop')planning?.abort()
+ checkpoint()
  const live=g.mode==='play',card=$('card')
  $('hud').style.display=live?'block':'none';$('panel').style.display=live?'none':'flex'
  if(live)return
@@ -165,12 +221,19 @@ function show(){
  }
  if(g.mode==='title'){
   card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>UTOLSÓ ADÁS &nbsp; // &nbsp; TPS</small><p>A Helix lemásolta 214 ember emlékeit, majd kitörölte őket az áldozatok fejéből. Lili azóta a nővérét, Narát sem ismeri fel. Szerezd vissza a másolatokat, mielőtt éjfélkor eltűnnek!</p><button id="go">BEVETÉS INDÍTÁSA &nbsp; ▶</button><button id="guide">IRÁNYÍTÁS</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
-  $('go').onclick=resume;$('guide').onclick=()=>{g.mode='guide';show()};previewAI()
+  if(saved){
+   $('go').textContent='FOLYTATÁS ▶'
+   $('go').onclick=restoreWorld
+   const fresh=document.createElement('button');fresh.textContent='ÚJ JÁTÉK';fresh.onclick=startFresh;card.append(fresh)
+  }else $('go').onclick=resume
+  $('guide').onclick=()=>{g.mode='guide';show()};previewAI()
  }
  if(g.mode==='map')districtMap()
+ if(g.mode==='journal')book()
  if(g.mode==='shop')merchant()
  if(g.mode==='guide'||g.mode==='pause'){
   html('PLASMA CITY  /  '+districts[g.stage],'Irányítás',help+'<br><br>A fedezék mögött guggolj le. Az EMP után közelről F-fel iktathatod ki az őröket. A pisztoly egy lövéssel kiiktathat egy gyanútlan őrt. Egérzár nélkül a nyilakkal is fordulhatsz.','JÁTÉK ▶',resume)
+  if(g.mode==='guide'&&saved){$('go').textContent='FOLYTATÁS';$('go').onclick=restoreWorld;return}
   const b=document.createElement('button');b.textContent='KÖRZET ÚJRA';b.onclick=()=>{g.load(g.stage);resume()};card.append(b)
  }
  if(g.mode==='dead')html('JELVESZTÉS  /  '+districts[g.stage],'A kapcsolat megszakadt.','A körzet elejéről folytathatod. A megszerzett szövetségeseid veled maradnak.','ÚJRAPRÓBÁLOM',()=>{g.load(g.stage);resume()})
@@ -211,7 +274,7 @@ function show(){
   proof.disabled=g.evidence.length<3;proof.style.opacity=proof.disabled?.45:1
   proof.onclick=()=>finish(3);card.append(proof)
  }
- if(g.mode==='end')html('ADÁS VÉGE  /  05 • 05',['Az egész város hallotta.','Mindenki hazatalált.','Csend lett.','A Helix lebukott.'][g.ending],['Az igazgatók menekülnek. Lili emlékei most már minden képernyőn ott vannak.','A hálózat öt perc múlva elsötétül. Addigra a lakók már visszakapták a múltjukat.','A vállalat elvesztette az adatokat. A családok többé nem tudják meg, mit vettek el tőlük.','Az újságírók megkapják a Helix belső iratait. A 214 másolat csak a gazdájához jut el. Lili a peronon vár. „Nara, de rég láttalak!”'][g.ending]+'<br><br>'+g.kills+' kiiktatás · '+g.deaths+' halál · '+g.allies.length+' szövetséges · '+Math.floor(g.elapsed/60)+' perc mozgásban','ÚJ JÁTÉK',()=>{g=createGame();g.noise=noise;resume()})
+ if(g.mode==='end')html('ADÁS VÉGE  /  05 • 05',['Az egész város hallotta.','Mindenki hazatalált.','Csend lett.','A Helix lebukott.'][g.ending],['Az igazgatók menekülnek. Lili emlékei most már minden képernyőn ott vannak.','A hálózat öt perc múlva elsötétül. Addigra a lakók már visszakapták a múltjukat.','A vállalat elvesztette az adatokat. A családok többé nem tudják meg, mit vettek el tőlük.','Az újságírók megkapják a Helix belső iratait. A 214 másolat csak a gazdájához jut el. Lili a peronon vár. „Nara, de rég láttalak!”'][g.ending]+'<br><br>'+g.kills+' kiiktatás · '+g.deaths+' halál · '+g.allies.length+' szövetséges · '+Math.floor(g.elapsed/60)+' perc mozgásban','ÚJ JÁTÉK',startFresh)
 }
 function finish(n){g.ending=n;g.mode='end';noise('link');show()}
 function hackKey(i){g.key(i);if(g.mode==='play')resume()}
@@ -230,21 +293,30 @@ function hud(){
  $('hint').textContent=near?'[E]  '+missions[g.stage][0]+'  /  Beszélgetés':active?(d>7?'Lépj be a türkiz körbe!':'Tartsd a zónát!'):g.phase===2&&g.stage===4?'':d<2.65?'[E]  '+g.task():!g.phase?'WASD · Mozgás    Egér · Nézet    P · Irányítás':''
  if(g.atShop())$('hint').textContent='[E] '+g.shop.name+' · Kereskedés / alku'
  if(g.nearItem())$('hint').textContent='[E] '+g.nearItem().label
+ const event=g.incident
+ if(event.state==='blocked'){
+  const metres=Math.round(dist(p,event.rider))
+  $('task').innerHTML+='<br><span style="color:#ffcb6b">Futár veszélyben · '+metres+' m · Tab / F</span>'
+  if(g.canIntervene())$('hint').textContent='[G] Védd meg a futárt   /   [B] Fogadd el a banda pénzét'
+ }
+ if(event.notice>0&&g.race<=0&&g.msgTime<=0)$('info').textContent=event.line
+ $('task').innerHTML+='<br><em>J · HÍREK'+(saveError?' · MENTÉSI HIBA':'')+'</em>'
  const [x,y,z]=r.project(o.x,2.7,o.z),mark=$('marker')
  mark.style.left=(z<=0?(sin(a)>0?94:6):clamp(x/W*100,6,94))+'%'
  mark.style.top=(z<=0?52:clamp(y/H*100,25,76))+'%'
  mark.innerHTML=(z<=0?(sin(a)>0?'▶':'◀'):'◇')+' '+Math.round(d)+' m'
  let map='<i style="left:50%;top:50%;color:white">▲</i>'
- for(let e of [...g.actors,g.vendor,...g.available(),o]){
+ for(let e of [...g.actors,...g.locals,g.vendor,...g.available(),o]){
   if(e.hp<=0||dist(e,p)>35)continue
   let dx=e.x-p.x,dz=e.z-p.z
   const mx=50+(dx*cos(p.a)-dz*sin(p.a))*1.28,my=50-(dz*cos(p.a)+dx*sin(p.a))*1.28
-  map+='<i style="left:'+mx+'%;top:'+my+'%;color:'+(e.kind?'#'+e.color.toString(16).padStart(6,'0'):e===o?'#ffd554':e.npc||e.stun>0?'#44ffda':'#ff385c')+'">'+(e.vendor?'$':e.kind?{file:'◆',kit:'+',relay:'S'}[e.kind]:e===o?'◆':'●')+'</i>'
+  map+='<i style="left:'+mx+'%;top:'+my+'%;color:'+(e.uniform?'#'+e.uniform.toString(16).padStart(6,'0'):e.kind?'#'+e.color.toString(16).padStart(6,'0'):e===o?'#ffd554':e.npc||e.stun>0?'#44ffda':'#ff385c')+'">'+(e.vendor?'$':e.kind?{file:'◆',kit:'+',relay:'S'}[e.kind]:e===o?'◆':'●')+'</i>'
  }
  $('map').innerHTML=map
 }
 
 onkeydown=e=>{
+ if(g.mode==='journal'){if(!e.repeat&&['Escape','KeyJ'].includes(e.code))resume();return}
  if(g.mode==='shop'){if(e.code==='Escape')$('leave').click();return}
  if(g.mode==='map'){e.preventDefault();if(!e.repeat&&['Tab','Escape'].includes(e.code))resume();return}
  if(e.code==='Tab'&&g.mode==='play')e.preventDefault()
@@ -288,6 +360,8 @@ onmousemove=e=>{
 let painted=false,lastHud=0
 function frame(ms){
  const dt=Math.min(.09,(ms-last)/1000);last=ms
+ if(ms>=saveAt){checkpoint();saveAt=ms+3000}
+ if(g.mode==='play'&&g.incident.state==='blocked')planStreet()
  if(g.mode==='play'||g.mode==='hack'){
   music()
   const ticks=Math.max(1,Math.ceil(dt*60))

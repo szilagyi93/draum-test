@@ -334,7 +334,7 @@ function city(){
 }
 function human(r,o,t,hero=false){
  const a=o.a,s=sin(a),c=cos(a),stride=o.grounded===false?.19:o.walk?sin(t*11)*.32:0
- const y=o.low?-.38:0,coat=o.vendor?0x805424:o.civil?(o.x<0?0x546184:0x5d4166):hero?0x252339:o.npc?0x2d6877:0x471f38,neon=o.vendor?0x7dff5e:o.civil?0xa9a2c2:hero?ice:o.npc?gold:red
+ const y=o.low?-.38:0,coat=o.uniform?0x232c42:o.vendor?0x805424:o.civil?(o.x<0?0x546184:0x5d4166):hero?0x252339:o.npc?0x2d6877:0x471f38,neon=o.uniform?o.uniform:o.vendor?0x7dff5e:o.civil?0xa9a2c2:hero?ice:o.npc?gold:red
  const b=(x,h,z,w,v,d,col,lit=false,ang=0)=>r.box(o.x+x*c+z*s,h+y+(o.y||0),o.z-x*s+z*c,w,v,d,col,a+ang,lit)
  for(const i of [-1,1]){
   b(i*.146,.37-y*.5,i*stride,.225,.70+y,.27,0x101325)
@@ -405,6 +405,132 @@ function createGame(seed=7){
  g.evidence=[]
  g.credits=60
  g.vendors=missions.map((_,i)=>({name:['Bori','Ákos','Kira','Márk','Noémi'][i],price:40,history:[]}))
+ // District relationships and persistent consequences. The model may only choose a tactic.
+ g.factions=['Ellenállás','Piac','Városőrség','Varrat','Helix']
+ g.rep=[0,0,0,0,0]
+ g.journal=[]
+ g.flags={}
+ g.supply=()=>2+g.upgrades[1]+(g.rep[0]>=2?1:0)
+ g.record=(key,line,delta=[0,0,0,0,0])=>{
+  const id=g.stage+'-'+key
+  if(g.flags[id])return false
+  g.flags[id]=true
+  g.rep=g.rep.map((n,i)=>clamp(n+delta[i],-5,5))
+  g.journal.push(districts[g.stage]+' · '+line)
+  g.journal=g.journal.slice(-14)
+  if(g.rep[1]>0)g.shop.price=Math.min(g.shop.price,Math.max(20,40-5*g.rep[1]))
+  return true
+ }
+ function local(x,z,team,name,uniform){
+  return {x,z:g.stage*72+z,a:0,npc:true,hp:100,team,name,uniform,walk:false}
+ }
+ function setupStreet(){
+  const side=g.stage%2?-1:1
+  const rider=local(side*6,7,0,['Dani','Éva','Leó','Mira','Ben'][g.stage],0x25ffcf)
+  const thief=local(side*17,12,3,'Varrat',0xff46b6)
+  const cop=local(-side*24,12,2,'Járőr',0x448cff)
+  const done=!!g.flags[g.stage+'-parcel']
+  g.incident={side,rider,thief,cop,state:done?'done':'delivery',timer:0,plan:'',source:'',line:'',notice:0}
+  g.locals=[rider,thief,cop]
+  if(done){rider.x=side*28;thief.x=side*30}
+  if(g.rep[1]>0)g.shop.price=Math.min(g.shop.price,Math.max(20,40-5*g.rep[1]))
+ }
+ function walk(o,x,z,dt,speed){
+  const d=Math.hypot(x-o.x,z-o.z)
+  o.walk=d>.09
+  if(!o.walk)return true
+  o.a=Math.atan2(x-o.x,z-o.z)
+  const step=Math.min(d,speed*dt)
+  g.move(o,sin(o.a)*step,cos(o.a)*step)
+  return false
+ }
+ function news(msg){
+  g.incident.line=msg;g.incident.notice=5
+ }
+ function finishStreet(outcome){
+  const e=g.incident
+  if(e.state==='done')return
+  const result={
+   aid:['A futárt fedezted. A piac kedvezményt ad.',[2,1,1,-2,-1],25],
+   deal:['A Varrat megkapta a csomagot. Cserébe zavarják az őröket.',[-1,-1,-1,2,-1],45],
+   patrol:['A járőr visszaszerezte a gyógyszert.',[0,0,1,-1,0],0],
+   flee:['A futár kereket oldott a gyógyszerrel.',[0,0,0,0,0],0],
+   lost:['A Varrat elvitte a gyógyszert.',[0,0,0,0,0],0]
+  }[outcome]
+  e.state='done';e.outcome=outcome
+  if(g.record('parcel',result[0],result[1])){
+   g.credits+=result[2]
+   if(outcome==='deal')g.diversion=Math.max(g.diversion,12)
+   if(outcome==='aid')g.person.trust=Math.min(3,g.person.trust+1)
+   if(outcome==='deal')g.person.trust=Math.max(-3,g.person.trust-1)
+   news(result[0]+(result[2]?' +'+result[2]+' kr':''))
+  }
+ }
+ g.canIntervene=()=>g.incident.state==='blocked'&&dist(p,g.incident.rider)<4.5&&clear(p,g.incident.rider)
+ g.tactic=(incident,plan,source='Qwen 4')=>{
+  if(incident!==g.incident||incident.state!=='blocked'||incident.plan||!['patrol','flee','stall'].includes(plan))return false
+  incident.plan=plan;incident.source=source
+  news(incident.rider.name+' · '+({patrol:'Hívom a járőrt!',flee:'Keresek egy rést, aztán futok.',stall:'Megpróbálom szóval tartani.'})[plan])
+  return true
+ }
+ function districtTick(dt){
+  const e=g.incident,{rider:r,thief:b,cop:c,side:s}=e,z=g.stage*72+12
+  e.notice-=dt
+  for(const o of g.locals)o.walk=false
+  if(e.state==='delivery'){
+   if(r.z<z-.1)walk(r,s*6,z,dt,1.9)
+   else walk(r,s*10,z,dt,1.9)
+   walk(b,s*11.2,z+1.35,dt,1.5)
+   if(dist(b,r)<2){
+    e.state='blocked';r.a=Math.atan2(b.x-r.x,b.z-r.z);b.a=r.a+Math.PI
+    news(r.name+' · A Varrat el akarja venni a gyógyszert!')
+   }
+  }else if(e.state==='blocked'){
+   e.timer+=dt
+   if(!e.plan&&e.timer>7)g.tactic(e,g.rep[2]>0?'patrol':g.rep[3]>0?'flee':'stall','Helyi')
+   if(e.plan==='patrol'&&e.timer>7&&walk(c,r.x-1.6*s,z,dt,4.7))finishStreet('patrol')
+   if(e.plan==='flee'&&e.timer>=14)finishStreet('flee')
+   if(e.plan==='stall'&&e.timer>=26)finishStreet('lost')
+   if(e.timer>30)finishStreet('lost')
+  }else{
+   walk(r,s*(e.outcome==='flee'||e.outcome==='lost'||e.outcome==='deal'?3:28),z,dt,3.8)
+   walk(b,s*30,z,dt,4.3)
+   if(Math.abs(c.z-z)>.15&&Math.abs(c.x+s*29)>1)walk(c,-s*29,c.z,dt,2.4)
+   else if(Math.abs(c.x+s*29)>.1)walk(c,-s*29,z,dt,2.4)
+   else walk(c,-s*29,z+11+10*sin(g.t*.14),dt,1.9)
+  }
+  // The officer can interrupt a nearby Helix attack if the player has earned trust.
+  if(g.rep[2]>=1&&g.phase&&e.state==='done'&&!e.backup){
+   const guard=g.actors.find(o=>!o.npc&&!o.boss&&o.hp>0&&o.alert&&dist(o,c)<18&&clear(c,o))
+   if(guard){
+    c.a=Math.atan2(guard.x-c.x,guard.z-c.z);launch(c,{x:guard.x,y:1.55,z:guard.z},32,0,c.uniform,true)
+    e.backup=true;news('A városőrség fedez.')
+   }
+  }
+ }
+ // Checkpoint at district entry. Never restore executable objects or raw model output as HTML.
+ g.save=()=>JSON.stringify({version:1,stage:g.stage,stock:{extra:Math.max(0,g.med-g.supply()),rounds:g.pierce,kit:g.items[2].used},people:g.people.map(a=>({...a,log:a.log.slice(-8)})),vendors:g.vendors.map(a=>({...a,history:a.history.slice(-6)})),rep:g.rep,journal:g.journal,flags:g.flags,credits:g.credits,allies:g.allies,evidence:g.evidence,upgrades:g.upgrades,kills:g.kills,deaths:g.deaths,elapsed:g.elapsed})
+ g.restore=raw=>{
+  try{
+   const v=JSON.parse(raw),num=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max
+   const list=(a,n)=>Array.isArray(a)&&a.length===n
+   const history=a=>Array.isArray(a)&&a.every(m=>typeof m.content==='string'&&['user','assistant'].includes(m.role))
+   if(v.version!==1||!num(v.stage,4)||!list(v.people,5)||!list(v.vendors,5)||!list(v.rep,5)||!list(v.upgrades,3)||
+    !v.rep.every(n=>num(n+5,10))||!v.upgrades.every(n=>num(n,4))||!num(v.credits,1e7)||!num(v.kills,1e7)||!num(v.deaths,1e7)||!Number.isFinite(v.elapsed)||
+    !Array.isArray(v.journal)||!v.journal.every(l=>typeof l==='string')||!v.flags||typeof v.flags!=='object'||
+    ![v.allies,v.evidence].every(a=>Array.isArray(a)&&a.every(n=>num(n,4)))||
+    !v.people.every(a=>num(a.trust+3,6)&&['stay','follow'].includes(a.order)&&Array.isArray(a.events)&&history(a.log))||
+    !v.vendors.every(a=>num(a.price,40)&&a.price>=20&&history(a.history)))return false
+   for(const k of ['people','rep','journal','flags','credits','allies','evidence','upgrades','kills','deaths','elapsed'])g[k]=v[k]
+   g.vendors.forEach((vnd,i)=>{vnd.price=v.vendors[i].price;vnd.history=v.vendors[i].history})
+   g.load(v.stage)
+   if(num(v.stock?.extra,1000)&&num(v.stock?.rounds,12)){
+    g.med+=v.stock.extra;g.pierce=v.stock.rounds;g.items[2].used=v.stock.kit===true
+   }
+   return true
+  }catch{return false}
+ }
+
  g.atShop=()=>dist(p,g.vendor)<2.5
  g.trade=kind=>{
   if(g.mode!=='shop'||!g.atShop())return false
@@ -413,7 +539,7 @@ function createGame(seed=7){
   if(kind==='kit')g.med++
   else if(g.pierce<=0)g.pierce=12
   else return false
-  g.credits-=cost;g.noise('link');return true
+  g.credits-=cost;g.record('buyer','Vásároltál a helyi piacon.',[0,1,0,0,0]);g.noise('link');return true
  }
  function scare(x,z,r){
   for(const c of g.crowd)if(Math.hypot(c.x-x,c.z-z)<r){
@@ -499,6 +625,9 @@ function createGame(seed=7){
    {x:-side*29,z:z+35,label:'Helix-bizonyíték',kind:'file',color:gold,used:g.evidence.includes(n)},
    {x:side*28,z:z+58,label:'Orvosi láda · +1 csomag',kind:'kit',color:0x47ff82}
   ]
+  setupStreet()
+  g.med=g.supply()
+  if(g.rep[3]>=2)g.diversion=12
   g.points=[npc,{x:5,z:z+26},{x:-4,z:z+54},{x:0,z:z+68}]
   for(let [x,k] of [[-1,18],[4,30],[-5,35],[1,46],[-1,59],[5,62]])enemy(x,z+k)
   for(const side of [-1,1])enemy(side*29,z+45)
@@ -515,13 +644,14 @@ function createGame(seed=7){
  g.assist=()=>{
   if(g.help)return
   g.help=true;g.allies.push(g.stage)
+  g.record('ally',missions[g.stage][0]+' melléd állt.',[1,0,0,0,0])
   if(g.stage===4)g.boss.hp=Math.min(g.boss.hp,420)
   if(g.stage===3)for(let o of g.actors)if(!o.npc)o.stun=32
   g.say('Szövetséges · '+missions[g.stage][0])
  }
  g.social=()=>{
   const a=g.person
-  return {evidence:g.evidence.map(n=>g.intel[n]),relay:g.phase===1?(g.items[0].x>0?'kelet':'nyugat'):'inaktív',trust:a.trust,order:a.order,alarm:a.alarm,diverted:a.diverted,
+  return {factions:Object.fromEntries(g.factions.map((f,i)=>[f,g.rep[i]])),news:g.journal.slice(-3),evidence:g.evidence.map(n=>g.intel[n]),relay:g.phase===1?(g.items[0].x>0?'kelet':'nyugat'):'inaktív',trust:a.trust,order:a.order,alarm:a.alarm,diverted:a.diverted,
    memories:a.events.slice(-6),reports:g.people.slice(0,g.stage).map((v,i)=>({name:missions[i][0],trust:v.trust,alarm:v.alarm,order:v.order})),
    hp:Math.ceil(p.hp),guards:g.actors.filter(e=>!e.npc&&e.hp>0&&dist(e,p)<18).length}
  }
@@ -531,6 +661,7 @@ function createGame(seed=7){
   const shift=v.attitude==='warm'?1:v.attitude==='cold'?-1:0
   a.trust=clamp(a.trust+(act==='alarm'?-2:shift),-3,3)
   if(act==='alarm'){
+   g.record('threat','Az összekötő riasztotta az őrséget.',[-1,0,-1,0,0])
    a.order='stay';a.alarm=g.alarm=true;g.diversion=0
    for(const e of g.actors)if(!e.npc&&e.hp>0&&dist(e,p)<32){e.alert=true;e.cool=Math.max(e.cool,1.8)}
    notes.push('Riadó · az őrök keresnek')
@@ -653,7 +784,7 @@ function createGame(seed=7){
   const item=g.nearItem()
   if(item){
    item.used=true;g.noise('link')
-   if(item.kind==='file'){g.evidence.push(g.stage);g.credits+=35;g.say(g.intel[g.stage],6)}
+   if(item.kind==='file'){g.evidence.push(g.stage);g.record('proof','Helix-iratot szereztél.',[1,0,0,0,-1]);g.credits+=35;g.say(g.intel[g.stage],6)}
    if(item.kind==='kit'){g.med++;g.say('Orvosi csomag +1')}
    if(item.kind==='relay'){complete();g.say('Szervizkapu · feltörés megkerülve')}
    return
@@ -670,6 +801,8 @@ function createGame(seed=7){
  }
  g.action=k=>{
   if(g.mode!=='play')return
+  if(g.canIntervene()&&(k==='KeyG'||k==='KeyB')){finishStreet(k==='KeyG'?'aid':'deal');return}
+  if(k==='KeyJ')g.mode='journal'
   if(k==='Space'&&p.grounded){p.vy=8.6;p.grounded=false;g.noise('tick')}
   if(k==='KeyE')g.interact()
   if(k==='KeyX'&&g.dash<=0){g.dash=3;g.boost=.18;g.noise('emp')}
@@ -779,6 +912,7 @@ function createGame(seed=7){
   if(g.sparks.length>180)g.sparks.splice(0,g.sparks.length-180)
  }
  function kill(o){
+  g.record('fight','Kiiktattál egy Helix-őrt.',[0,0,0,0,-1])
   g.kills++;g.credits+=5;g.noise('kill');sparks(o,gold);g.say(o.boss?'Őr leállítva':'Őr semlegesítve',.9)
  }
  function shot(){
@@ -822,10 +956,10 @@ function createGame(seed=7){
   if(p.grounded){p.y=floor;p.vy=0}
   p.walk=!!(u||v);p.quiet=g.quiet
   g.move(p,(u*cos(p.a)+v*sin(p.a))*m,(v*cos(p.a)-u*sin(p.a))*m)
-  g.diversion=Math.max(0,g.diversion-dt)
+  if(g.phase)g.diversion=Math.max(0,g.diversion-dt)
   if(k.fire||k.tap){g.diversion=0;shot()}
   k.tap=false
-  street(dt)
+  street(dt);districtTick(dt)
   companion(dt)
   for(let o of g.actors){
    if(o.hp<=0||o.npc)continue
@@ -836,7 +970,7 @@ function createGame(seed=7){
     g.move(o,sin(o.a)*dt*1.6,cos(o.a)*dt*1.6);o.walk=true;continue
    }
    const d=dist(o,p),visible=d<32&&clear(o,p,(p.low?.94:1.39)+p.y*.5)
-   if(visible&&d<(p.low?(p.z>o.z?1:6):19))o.alert=true
+   if(visible&&d<(p.low?(p.z>o.z?1:6):19+Math.max(0,-g.rep[4])))o.alert=true
    if(!o.alert){
     let delta=o.home+sin(g.t*.9+o.offset)*2-o.x
     g.move(o,clamp(delta,-1,1)*dt,0);o.walk=true;continue
@@ -926,6 +1060,14 @@ function draw(r,g){
   }
  }
  for(const c of g.crowd)human(r,c,t)
+ for(const o of g.locals){
+  human(r,o,t)
+  r.box(o.x,2.1,o.z,.38,.07,.22,o.uniform,0,true)
+ }
+ if(g.incident.state==='blocked'){
+  const o=g.incident.rider
+  r.orb(o.x,2.55+.12*sin(4*t),o.z,.145,gold)
+ }
  human(r,g.vendor,t)
  const v=g.vendor
  r.box(v.x,2.4,v.z,.52,.11,.11,0x71ff86,0,true)

@@ -24,6 +24,9 @@ const voices=[
 function messages(body){
  const {stage,allies,text,history,phase}=body
  if(!Number.isInteger(stage)||!missions[stage]||typeof text!=='string'||text.length>480||!Array.isArray(history)||!Array.isArray(allies))throw Error('Bad request')
+ if(body.street===true){
+  return [{role:'system',content:'Egy civil futár vagy. Gyógyszert szállítasz. A Varrat bandája elállta az utat. Önállóan dönts a hírek és a kapcsolatok alapján. A magasabb városőrségi hírnév megbízható segítséget jelent. Ha a játékos a bandával van, ne várj rá. Egyetlen JSON objektumot adj. A plan értéke patrol (járőrt hívsz), flee (megszöksz) vagy stall (időt nyersz, amíg segíthetnek).'}, {role:'user',content:JSON.stringify(body.social||{}).slice(0,1000)}]
+ }
  if(body.merchant===true){
   const name=['Bori','Ákos','Kira','Márk','Noémi'][stage]
   const price=Math.min(40,Math.max(20,Number(body.price)||40))
@@ -94,14 +97,19 @@ async function handle(req,res){
   const input=JSON.parse(data),conversation=messages(input),model=await modelId()
   const abort=new AbortController()
   res.on('close',()=>abort.abort())
-  const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(38000)])
+  const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(input.street?5000:38000)])
   for(let attempt=0;attempt<2;attempt++){
    const r=await fetch(base+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
    signal,
-   body:JSON.stringify({model,messages:conversation,stream:false,max_tokens:300,temperature:attempt ? .15 : .45,chat_template_kwargs:{enable_thinking:false}})})
+   body:JSON.stringify({model,messages:conversation,stream:false,max_tokens:input.street?50:300,temperature:attempt ? .15 : .45,chat_template_kwargs:{enable_thinking:false}})})
   if(!r.ok)throw Error('Basalt HTTP '+r.status)
   const reply=(await r.json()).choices?.[0]?.message?.content
   try{
+   if(input.street){
+    const plan=JSON.parse(String(reply).match(/\{[^{}]*\}/)?.[0]||'{}').plan
+    if(!['patrol','flee','stall'].includes(plan))return send(502,{error:'INVALID_PLAN'})
+    return send(200,{plan,model})
+   }
    const turn=input.merchant===true?parse(reply):await polish(parse(reply),input.stage,model,signal)
    if(input.merchant===true){
     const ceiling=Math.max(20,Math.min(40,Number(input.price)||40))
@@ -111,7 +119,7 @@ async function handle(req,res){
    return
   }
   catch(err){
-   if(attempt||signal.aborted)throw err
+   if(input.street||attempt||signal.aborted)throw err
    if(input.merchant===true){conversation[0].content+=' Érvényes JSON kell speech és price mezőkkel.';continue}
    conversation[0].content+=' A válasz kizárólag érvényes JSON objektum legyen, speech, action, attitude és help mezővel.'
   }

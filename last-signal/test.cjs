@@ -145,7 +145,7 @@ for(let n=0;n<5;n++){
   cityTest.interact()
   assert(item.used,'item consumed')
  }
- assert(cityTest.phase===2&&cityTest.med===3&&cityTest.evidence.length===n+1,'bonus')
+ assert(cityTest.phase===2&&cityTest.med===(n>=2?4:3)&&cityTest.evidence.length===n+1,'bonus')
 }
 cityTest.load(0)
 cityTest.action('Space')
@@ -203,5 +203,40 @@ assert(storeGame.credits===20&&!storeGame.trade('kit'),'insufficient credit')
 storeGame.shop.price=20
 assert(storeGame.trade('kit')&&storeGame.credits===0,'negotiated price')
 assert(messages({stage:0,merchant:true,price:30,text:'Alku?',history:[],allies:[]})[0].content.includes('Bori'),'trader prompt')
+
+const district=createGame()
+function advance(city,seconds){for(let i=0;i<60*seconds;i++)city.update(1/60)}
+for(let i=0;i<5;i++){
+ district.load(i);advance(district,6)
+ const e=district.incident
+ assert(e.state==='blocked','meet in '+i+' '+JSON.stringify(e))
+ district.p.x=e.rider.x;district.p.z=e.rider.z
+ assert(district.canIntervene(),'reach courier')
+ district.action('KeyG')
+ assert(district.rep[0]>0&&district.rep[3]<0&&district.shop.price<40,'faction help')
+ assert(!district.tactic(e,'flee'),'late AI response')
+ const wallet=district.credits
+ district.action('KeyG')
+ assert(district.credits===wallet,'one settlement only')
+}
+district.person.log.push({role:'user',content:'Emlékszel?'})
+district.shop.history.push({role:'user',content:'Olcsóbban?'})
+const restored=createGame()
+assert(restored.restore(district.save()),'restore checkpoint')
+assert(restored.stage===4&&restored.shop.price===20&&restored.history[0].content==='Emlékszel?'&&restored.shop.history.length===1,'restore history')
+assert(restored.incident.state==='done'&&restored.credits===district.credits,'no duplicate rewards')
+assert(!restored.restore('broken')&&!restored.restore('{"version":42}'),'bad save')
+for(const plan of ['patrol','flee','stall','offline','deal']){
+ const w=createGame();advance(w,6)
+ const e=w.incident
+ assert(!w.tactic(e,'arbitrary'),'reject unknown tactic')
+ if(plan==='deal'){
+  w.p.x=e.rider.x;w.p.z=e.rider.z;w.action('KeyB')
+  assert(w.diversion>0&&w.rep[3]===2&&w.person.trust<0,'gang deal')
+ }else if(plan!=='offline')assert(w.tactic(e,plan),'tactic')
+ advance(w,32)
+ assert(e.state==='done'&&e.outcome===({stall:'lost',offline:'lost'}[plan]||plan),'street outcome '+plan+' '+JSON.stringify(e))
+}
+assert(messages({street:true,stage:0,allies:[],text:'',history:[]})[0].content.includes('patrol'),'world prompt')
 
 console.log('PASS')
