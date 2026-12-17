@@ -270,7 +270,7 @@ for(const gun of ['Digit1','Digit2']){
 {
  const {settle}=require('./engine.js')
  const game=settle(createGame()),w=game.town
- assert(game.residents().length===24&&!game.actors.length,'no mission enemies')
+ assert(game.residents().length===48&&!game.actors.length,'no mission enemies')
  game.update(1/60,{fire:true,aim:true})
  assert(game.holstered&&!game.aim&&game.ammo===28,'peaceful entry')
  game.action('KeyL');assert(!game.holstered,'draw weapon')
@@ -408,5 +408,30 @@ for(const gun of ['Digit1','Digit2']){
  assert(helper&&helper.age>=18,'adult responder')
  city.advanceTown(50)
  assert(c.hp>50&&city.town.log.some(l=>l.includes('elsősegélyt')),'care completed')
+}
+{
+ const {settle}=require('./engine.js')
+ const game=settle(createGame()),p=game.p
+ const old=JSON.parse(game.save())
+ old.folk=old.folk.slice(0,24);old.serial=24;delete old.expanded
+ old.folk[0].trust=5
+ const migrated=settle(createGame(),JSON.stringify(old))
+ assert(migrated.residents().length===48&&migrated.personById(0).trust===5,'preserve old residents')
+ assert(settle(createGame(),migrated.save()).residents().length===48,'migrate once')
+ p.x=-4;p.z=5
+ for(const level of [1,2,0]){
+  game.action('KeyG')
+  assert(p.level===level&&game.floor(p.x,p.z)===0,'clear lift landing')
+  assert(settle(createGame(),game.save()).p.level===level,'save floor')
+  draw(renderer(320,180),game)
+ }
+ const friend=game.personById(0)
+ friend.trust=4
+ assert(game.invite(friend,'garden'),'invite to garden')
+ game.advanceTown(25)
+ assert(friend.level===2&&friend.here&&friend.dest===12,'NPC uses lift')
+ game.witness(p,100,'test',-1)
+ assert(!friend.mem.some(m=>m.line==='test'),'no witnesses across levels')
+ assert(parse('{"speech":"Sure","action":"arcade"}',true).action==='arcade','voice destination')
 }
 console.log('PASS')

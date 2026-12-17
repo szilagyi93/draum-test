@@ -5,7 +5,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8')
 function check(ok,msg){if(!ok)throw Error(msg)}
 async function test(){
  const decode=async()=>async(samples,opts)=>{
-  check(samples.length===16000&&samples[0]===.25,'16 kHz PCM')
+  check(samples.length===16000&&Math.abs(samples[0]-.88)<.001,'16 kHz PCM')
   return {text:opts.language}
  }
  async function send(size,lang='hu',origin='http://127.0.0.1:8799',silent=false){
@@ -26,6 +26,8 @@ async function test(){
  const run="return (async()=>{\ng=settle(createGame());g.p.z=6;g.holstered=true;shown='play'\nawait startMic()\nconst c=mic.c\nmic.node.port.onmessage({data:new Float32Array(16000).fill(.1)})\nupdateMic();g.update(1/60);townHud()\nawait finishMic(mic)\nif(c.order!==-1||!c.notes||stopped!==1||mic||requests.length!==2)throw Error('voice flow')\nawait startMic();cancelMic()\nif(stopped!==2||mic||requests.length!==2)throw Error('cancel')\nreturn [requests,c.history,c.notes,stopped]\n})()"
  const report=await new Function(mock+read('engine.js')+';'+read('score.js')+';'+read('play.js')+';'+run)()
  check(report[1].length===2,'two turns, no duplicate')
+ const output="return (async()=>{\n let played=0\n audio={state:'running',decodeAudioData:async()=>({}),createGain:()=>({gain:{},connect(){}}),createBufferSource:()=>({connect(){},playbackRate:{},start(){played++},stop(){}})}\n fetch=async(url,opt)=>{if(url!=='/speak'||opt.body!=='Hello!')throw Error('wrong request');return {ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}}\n await speak({id:3},'Hello!',true)\n if(played!==1||!voicePath.includes('WINDOWS'))throw Error('no audio')\n stopSpeech()\n g=settle(createGame());g.p.z=6;g.holstered=true;shown='play'\n await startMic(true)\n const m=mic\n m.node.port.onmessage({data:new Float32Array(48000).fill(.1)})\n if(m.size!==16000)throw Error('sample conversion')\n m.node.port.onmessage({data:new Float32Array(48000)})\n if(!m.waiting||stopped!==1)throw Error('automatic stop')\n cancelMic()\n return true\n})()"
+ check(await new Function(mock.replace('sampleRate=16000','sampleRate=48000')+read('engine.js')+';'+read('score.js')+';'+read('play.js')+';'+output)(),'Windows output without browser speech')
  console.log('VOICE PASS')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

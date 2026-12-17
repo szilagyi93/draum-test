@@ -22,7 +22,7 @@ let scoreBus,scoreLevel=-1,scoreOff=false,combatUntil=0
 const samples=new Map()
 function mixMusic(){
  if(!scoreBus)return
- const level=muted||scoreOff||mic||g.mode!=='play'?0:(synth?.speaking||(g.town&&g.speaker())) ? .13 : .52
+ const level=muted||scoreOff||mic||g.mode!=='play'?0:(speechJob||synth?.speaking||(g.town&&g.speaker())) ? .13 : .52
  if(level!==scoreLevel){scoreLevel=level;scoreBus.gain.setTargetAtTime(level,audio.currentTime,.045)}
 }
 function music(){
@@ -36,7 +36,7 @@ function music(){
  if(nextBeat<now)nextBeat=now+.04
  if(g.red>0||g.p.flash>0||g.hit>0||g.actors.some(o=>o.hp>0&&(o.drone||!o.npc&&o.alert&&dist(o,g.p)<14)))combatUntil=now+5
  if(nextBeat>now+.28)return
- const club=g.town&&g.town.time%288>=216&&g.town.time%288<264?clamp(1-dist(g.p,g.sites[3])/22,0,1):0
+ const club=g.town&&g.town.time%288>=216&&g.town.time%288<264?clamp(1-dist(g.p,g.sites[[3,10,14][g.p.level]])/22,0,1):0
  compose(note++,club,now<combatUntil,(kind,key,step,len,amp,pan=0)=>{
   const id=kind+'-'+key+'-'+len
   if(!samples.has(id)){
@@ -62,16 +62,52 @@ function refreshVoices(){
 }
 refreshVoices()
 synth?.addEventListener?.('voiceschanged',refreshVoices)
-function speak(c,line,priority=false){
- if(mic||!voiceOn||muted||!synth||!line||c.dead||typeof SpeechSynthesisUtterance==='undefined')return
- if(!voices.length)refreshVoices()
- if(!voices.length||(!priority&&(synth.speaking||synth.pending)))return
- if(priority)synth.cancel()
- const u=new SpeechSynthesisUtterance(line)
- u.voice=voices[c.id%voices.length];u.lang=u.voice.lang
- u.rate=.88;u.pitch=.92+.05*(c.id%4);u.volume=priority?1:.64
- u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))voiceFault=true}
- synth.speak(u)
+let speechJob=null,voicePath='HANGPRÓBA · I'
+function stopSpeech(){
+ const old=speechJob;speechJob=null
+ if(old){old.ctrl.abort();clearTimeout(old.timer);try{old.source?.stop()}catch{}}
+ synth?.cancel()
+}
+async function speak(c,line,priority=false){
+ if(mic||!voiceOn||muted||!line||c.dead||(!priority&&speechJob))return
+ stopSpeech()
+ const job=speechJob={ctrl:new AbortController()}
+ const done=()=>{if(speechJob===job)speechJob=null;clearTimeout(job.timer)}
+ const failed=()=>{if(speechJob!==job)return;voiceFault=true;voicePath='NINCS BESZÉDHANG · I';done()}
+ try{
+  if(!audio)throw Error('audio')
+  if(audio.state==='suspended')await audio.resume()
+  job.timer=setTimeout(()=>job.ctrl.abort(),8500)
+  const r=await fetch('/speak',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:line.slice(0,350),signal:job.ctrl.signal})
+  if(!r.ok||audio.state!=='running')throw Error('voice')
+  const buf=await audio.decodeAudioData(await r.arrayBuffer())
+  if(speechJob!==job||mic)return
+  clearTimeout(job.timer)
+  const src=job.source=audio.createBufferSource(),amp=audio.createGain()
+  src.buffer=buf;src.playbackRate.value=.97+.018*(c.id%5)
+  amp.gain.value=priority?1.12:.72
+  src.connect(amp);amp.connect(audio.destination);src.onended=done;src.start()
+  voicePath='WINDOWS · EN';voiceFault=false
+ }catch{
+  clearTimeout(job.timer)
+  if(speechJob!==job)return
+  refreshVoices()
+  if(!voices.length||typeof SpeechSynthesisUtterance==='undefined')return failed()
+  const u=new SpeechSynthesisUtterance(line)
+  u.voice=voices[c.id%voices.length];u.lang=u.voice.lang
+  u.rate=.88;u.pitch=.92+.05*(c.id%4);u.volume=priority?1:.75
+  u.onstart=()=>{clearTimeout(job.timer);voicePath='BÖNGÉSZŐ · EN';voiceFault=false}
+  u.onerror=failed;u.onend=done
+  job.timer=setTimeout(failed,2500)
+  try{synth.speak(u)}catch{failed()}
+ }
+}
+function testVoice(){
+ muted=false;voiceOn=true
+ try{audio=audio||new AudioContext();audio.resume()}catch{}
+ sound(650,900,.18,.12,'sine')
+ voicePath='HANGPRÓBA…'
+ speak({id:1},'Hello! This is the voice test. Can you hear me?',true)
 }
 function streetVoice(speaker){
  if(speaker){
@@ -112,35 +148,42 @@ function cancelMic(reason){
 function micValid({c}){
  return g.mode==='play'&&!c.dead&&!(c.panicUntil>g.town.time||c.hands>g.town.time||c.hiddenUntil>g.town.time)&&dist(g.p,c)<8&&g.clear(g.p,c)
 }
-async function startMic(){
+async function startMic(auto=false){
  if(mic||pending)return
  const c=g.speaker()||g.neighbor()
  if(!c||!micValid({c}))return g.say('Menj közelebb egy nyugodt lakóhoz!',2)
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)return g.say('A mikrofon itt nem elérhető. E · írás',3)
- const m=mic={c,ctrl:new AbortController(),phase:'Engedélyezd a mikrofont…',pcm:new Int16Array(192000),size:0,level:0}
- chatter?.abort();synth?.cancel()
+ const m=mic={c,auto,silent:0,loud:0,ctrl:new AbortController(),phase:'Engedélyezd a mikrofont…',pcm:new Int16Array(192000),size:0,level:0}
+ chatter?.abort();stopSpeech()
  if(g.speaker()===c){
   if(!g.address.logged)c.history.push({who:c.name,line:g.address.line});c.history=c.history.slice(-8)
  }
  g.address=null
  m.deadline=setTimeout(()=>{if(mic===m)cancelMic('Lejárt a várakozás.')},90000)
  try{
-  const ctx=m.ctx=new AudioContext({sampleRate:16000})
+  const ctx=m.ctx=new AudioContext()
   m.url=URL.createObjectURL(new Blob([captureSource],{type:'text/javascript'}))
   await Promise.all([ctx.resume(),ctx.audioWorklet.addModule(m.url)])
   if(mic!==m)return
   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})
   if(mic!==m){stream.getTracks().forEach(t=>t.stop());return}
   m.stream=stream
-  if(ctx.sampleRate!==16000)throw Error('sample rate')
+  let clock=0,total=0,n=0
   const node=m.node=new AudioWorkletNode(ctx,'local-mic')
   node.port.onmessage=({data})=>{
    if(mic!==m||!m.listening)return
    for(const sample of data){
     if(m.size===m.pcm.length)break
-    m.level=Math.max(m.level*.9996,Math.abs(sample))
-    m.pcm[m.size++]=Math.round(clamp(sample,-1,1)*32767)
+    total+=sample;n++;clock+=16000
+    if(clock<ctx.sampleRate)continue
+    clock-=ctx.sampleRate
+    const mono=total/n
+    total=0;n=0
+    m.level=Math.max(m.level*.9996,Math.abs(mono))
+    m.pcm[m.size++]=Math.round(clamp(mono,-1,1)*32767)
+    if(Math.abs(mono)>.013){m.loud++;m.silent=0}else m.silent++
    }
+   if(m.auto&&m.loud>100&&m.silent>14400)finishMic(m)
   }
   ctx.createMediaStreamSource(stream).connect(node);node.connect(ctx.destination)
   m.listening=true;m.phase='Beszélj!';m.limit=setTimeout(()=>finishMic(m),12000)
@@ -195,10 +238,10 @@ function enterTown(){
   if(raw)next.advanceTown(clamp((Date.now()-(next.town.savedAt||Date.now()))/1000,0,288))
   g=next
  }catch{saveError=true;$('go').textContent='A VÁROSMENTÉS NEM OLVASHATÓ';return}
- g.noise=noise;resume();g.say('E · beszélgetés    TAB · térkép    J · lakók és hírek',5)
+ g.noise=noise;resume();g.say('I · hangpróba    F · beszélj    TAB · térkép',5);speak({id:1},'Welcome to the city.',true)
 }
 function townContext(c,ambient=false){
- return {név:c.name,életkor:c.age,foglalkozás:g.describe(c),helyzet:g.activity(c),életerő:Math.ceil(c.hp),gyászol:c.mournUntil>g.town.time?c.mourning:undefined,bizalom:c.trust,pénz:c.cash,
+ return {szint:g.levelNames[c.level],útiCél:g.sites[c.dest]?.name,név:c.name,életkor:c.age,foglalkozás:g.describe(c),helyzet:g.activity(c),életerő:Math.ceil(c.hp),gyászol:c.mournUntil>g.town.time?c.mourning:undefined,bizalom:c.trust,pénz:c.cash,
   beszélgetések:ambient?undefined:c.notes,jellem:c.trait,cél:c.age>=18?c.goal:undefined,megtakarítás:c.fund,vita:g.personById(c.dispute)?.name,
   titok:!ambient&&c.trust>=3&&c.age>=18?c.secret:undefined,emlékek:c.mem.slice(0,6).map(m=>[m.day,m.via||'saját élmény',m.line]),
   partner:g.personById(c.mate)?.name,szülők:c.parents.map(id=>g.personById(id)?.name),idő:g.clock(),hírek:g.town.log.slice(0,3)}
@@ -242,16 +285,17 @@ function townPanel(card){
  const button=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;card.append(b)}
  const title=name=>'<small>KÖDPIAC   /   '+g.clock()+'   /   '+g.residents().length+' LAKÓ</small><h2>'+name+'</h2>'
  if(g.mode==='pause'){
-  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; 6 · gravitációs lökés<br>7 · villámlánc &nbsp; 8 · időzár &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang &nbsp; U · zene<br>T nyomva · mikrofon (12 mp) &nbsp; B · HU / EN bemenet<br>N · angol beszéd &nbsp; H · sérült ellátása &nbsp; K · véres effektek<br>A felnőttek megsérülhetnek és végleg meghalhatnak. A drónpróbán is figyelj a járókelőkre. A piac délután telik meg, a klub este hatkor nyit.</p>'
+  card.innerHTML=title('Szabad barangolás')+'<p>WASD · séta &nbsp; Shift · futás &nbsp; Szóköz · ugrás &nbsp; V · nézet<br>E · beszélgetés a közelben &nbsp; G · helyi program / lift<br>Tab · térkép &nbsp; J · lakók, hírek, időugrás<br>0 · ököl &nbsp; 1 · puska &nbsp; 2 · pisztoly &nbsp; 3 · lángszóró<br>4 · gránát &nbsp; 5 · sokkolóbot &nbsp; 6 · gravitációs lökés<br>7 · villámlánc &nbsp; 8 · időzár &nbsp; Y · drónpróba<br>L · fegyver elő / el &nbsp; Bal gomb · lövés &nbsp; Jobb gomb · célzás &nbsp; M · hang &nbsp; U · zene<br>I · hangpróba &nbsp; F · egy mondat &nbsp; T nyomva · mikrofon (12 mp) &nbsp; B · HU / EN bemenet<br>N · angol beszéd &nbsp; H · sérült ellátása &nbsp; K · véres effektek<br>A felnőttek megsérülhetnek és végleg meghalhatnak. A drónpróbán is figyelj a járókelőkre. A piac délután telik meg, a klub este hatkor nyit.</p>'
  }else if(g.mode==='atlas'){
   const dot=(o,r,col)=>'<circle cx="'+(o.x+32)+'" cy="'+(70-o.z)+'" r="'+r+'" fill="'+col+'"/>'
   let svg='<svg style="width:29cqw;background:#080e21" viewBox="-3 0 70 73">'
   for(const a of g.map.walls)if(a.z>=0&&a.z<=70)svg+='<rect x="'+(a.x+32-a.w/2)+'" y="'+(70-a.z-a.d/2)+'" width="'+a.w+'" height="'+a.d+'" fill="#263250"/>'
-  for(const c of g.residents())svg+=dot(c,.54,'#ffb05f')
-  for(const s of g.sites)svg+='<text x="'+(s.x+32)+'" y="'+(66-s.z)+'" text-anchor="middle" fill="#70ffeb" font-size="2.25">'+s.name+'</text>'
-  card.innerHTML=title('Utcatérkép')+svg+dot(g.p,1.3,'white')+'</svg><small>FEHÉR · TE &nbsp; NARANCS · LAKÓK</small>'
+  for(const lift of g.lifts)svg+=dot(lift,1.35,'#40ffbc')
+  for(const c of g.residents())if(c.level===g.p.level)svg+=dot(c,.54,'#ffb05f')
+  for(const s of g.sites)if(s.level===g.p.level)svg+='<text x="'+(s.x+32)+'" y="'+(66-s.z)+'" text-anchor="middle" fill="#70ffeb" font-size="2.25">'+s.name+'</text>'
+  card.innerHTML=title(g.levelNames[g.p.level])+svg+dot(g.p,1.3,'white')+'</svg><small>FEHÉR · TE &nbsp; NARANCS · LAKÓK &nbsp; ZÖLD · LIFT (G)</small>'
  }else if(g.mode==='gazette'){
-  card.innerHTML=title('Környékbeli hírek')+'<small>PIAC · '+w.stock+' ADAG   /   '+g.price()+' ₡   /   TÁSKA · '+w.bag+'</small><div style="text-align:left;overflow:auto;max-height:24cqw"><p>'+w.log.map(escapeHTML).join('<br>')+'</p><small>LAKÓNYILVÁNTARTÁS</small><p>'+g.residents().map(c=>escapeHTML(c.name+' · '+c.age+' éves · '+g.describe(c)+' · '+g.activity(c)+' · '+c.cash+' ₡'+(c.mate!=null?' · párja '+g.personById(c.mate)?.name:'')+(c.parents.length?' · szülők '+c.parents.map(id=>g.personById(id)?.name).join(', '):''))).join('<br>')+'</p></div>'
+  card.innerHTML=title('Környékbeli hírek')+'<small>PIAC · '+w.stock+' ADAG   /   '+g.price()+' ₡   /   TÁSKA · '+w.bag+'</small><div style="text-align:left;overflow:auto;max-height:24cqw"><p>'+w.log.map(escapeHTML).join('<br>')+'</p><small>LAKÓNYILVÁNTARTÁS</small><p>'+g.residents().map(c=>escapeHTML(c.name+' · '+c.age+' éves · '+g.levelNames[c.level]+' · '+g.describe(c)+' · '+g.activity(c)+' · '+c.cash+' ₡'+(c.mate!=null?' · párja '+g.personById(c.mate)?.name:'')+(c.parents.length?' · szülők '+c.parents.map(id=>g.personById(id)?.name).join(', '):''))).join('<br>')+'</p></div>'
   button('6 ÓRA MÚLVA',()=>{g.advanceTown(72);checkpoint();townPanel(card)})
  }else if(g.mode==='visit'){
   const c=g.guest
@@ -278,7 +322,7 @@ function townPanel(card){
     tell(c.name,v.speech);speak(c,v.speech,true)
     const {acted,result}=applyReply(c,v)
     if(result)addLine(result,'you')
-    status(acted?'Megbeszéltétek · '+({follow:'veled tart',club:'Fényklub',tea:'Teaház',stay:'vissza a napirendhez'})[v.action]:'Qwen 4')
+    status(acted?'Megbeszéltétek · '+({follow:'veled tart',club:'Fényklub',tea:'Teaház',arcade:'Játékterem',garden:'Üvegház',bar:'Neonbár',stay:'vissza a napirendhez'})[v.action]:'Qwen 4')
    }catch{if(pending===ctrl)status('A helyi Qwen 4 nem válaszolt. A gombok továbbra is működnek.')}
    finally{clearTimeout(timer);if(pending===ctrl){pending=null;checkpoint()}}
   }
@@ -288,21 +332,22 @@ function townPanel(card){
    if(choice==='peace'&&c.dispute==null||choice==='apology'&&!c.mem.some(m=>m.delta<0))continue
    button(name,()=>{if(!pending){reply(g.socialChoice(c,choice));status('Egyenleg · '+w.credits+' ₡   /   Alap · '+c.fund+'/30 ₡');checkpoint()}})
   }
-  if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)reply(g.invite(c,order)?'Okay!':'I do not know you well enough.')})
+  if(c.age>=18)for(const [name,order] of [['GYERE VELEM','follow'],['TEAHÁZ','tea'],['TETŐKERT','garden'],['JÁTÉKTEREM','arcade'],['MENJ CSAK','stay']])button(name,()=>{if(!pending)reply(g.invite(c,order)?'Okay!':'I do not know you well enough.')})
  }
  button('VISSZA',exit)
 }
 function townHud(){
  const w=g.town,p=g.p,speaker=g.speaker(),c=speaker||g.neighbor(),s=g.sites.find(o=>dist(o,p)<4)
- $('task').innerHTML='<em>KÖDPIAC &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().length+' lakó &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
+ $('task').innerHTML='<em>'+g.levelNames[p.level].toUpperCase()+' &nbsp; / &nbsp; '+g.clock()+'</em><br><strong>'+(s?s.name:'Szabad barangolás')+'</strong><br>'+g.residents().filter(o=>o.level===p.level).length+' / '+g.residents().length+' lakó &nbsp; · &nbsp; '+w.credits+' ₡ &nbsp; · &nbsp; '+w.bag+' adag'
  if(!mic)streetVoice(speaker)
- $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK   /   N · '+(!voiceOn?'NÉMA':voiceFault||!voices.length?'CSAK FELIRAT':'EN HANG')
+ $('hp').textContent=saveError?'MENTÉSI HIBA':'J · HÍREK   /   N · '+(!voiceOn?'NÉMA':muted?'NÉMÍTVA · M':voicePath)
  $('kits').textContent='TAB · TÉRKÉP    P · IRÁNYÍTÁS'
  $('health').style.display='none';$('marker').style.display='none'
  $('gun').textContent=g.holstered?'0–8 · FEGYVEREK   /   Y · DRÓNPRÓBA':g.weaponName()+'   /   '+(g.reload?'TÖLTÉS':g.counter())
  $('ret').style.color=g.hit>0?'#ff5258':'white'
  $('ret').textContent=g.hit>0?'×':g.holstered||g.first()&&g.ads>.9?'':'+'
- $('hint').textContent=(c?(c.hands>w.time?'L · Fegyver elrakása':c.panicUntil>w.time?'Menekül':'E · '+c.name+'   T · MIKROFON '+lang.toUpperCase())+(c.hp<100&&dist(p,c)<3.5?'  H · Segítség ('+g.med+')':'')+'   ':'')+(s?'G · '+['Vacsora '+g.price()+' ₡','Munka +18 ₡','Kötszerek','Zene · 1 óra','Tea · 1 óra','Pihenés','Alvás · 6 óra','Alvás · 6 óra'][s.i]:'')
+ $('hint').textContent=(c?(c.hands>w.time?'L · Fegyver elrakása':c.panicUntil>w.time?'Menekül':'E · '+c.name+'   F / T · MIKROFON '+lang.toUpperCase())+(c.hp<100&&dist(p,c)<3.5?'  H · Segítség ('+g.med+')':'')+'   ':'')+(s?'G · '+['Vacsora '+g.price()+' ₡','Munka +18 ₡','Kötszerek','Zene · 1 óra','Tea · 1 óra','Pihenés','Alvás · 6 óra','Alvás · 6 óra','Játék · 1 óra','Munka +15 ₡','Bár · 1 óra','Alvás · 6 óra','Munka +15 ₡','Kilátó · 1 óra','Koncert · 1 óra','Alvás · 6 óra'][s.i]:'')
+ if(g.lift())$('hint').textContent='G · Lift → '+g.levelNames[(p.level+1)%3]+(g.holstered?'    R · Lift → '+g.levelNames[(p.level+2)%3]:'')
  $('info').textContent=mic?mic.c.name+' · '+mic.phase+(mic.listening?' '+Math.ceil(mic.size/16000)+'s '+ '▮'.repeat(Math.min(9,Math.ceil(mic.level*24))):''):speaker?speaker.name+'   /   '+g.address.line:g.msgTime>0?g.msg:''
  if(!labels){
   labels=document.createElement('div');labels.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';$('hud').append(labels)
@@ -314,6 +359,7 @@ function townHud(){
   html+='<span style="position:absolute;left:'+clamp(x/W*100,12,88)+'%;top:'+y/H*100+'%;transform:translate(-50%,-100%);background:#070b1fdb;padding:.28cqw .55cqw;border-bottom:1px solid '+color+';color:'+color+';max-width:23cqw;text-align:center;font:700 1.05cqw Arial">'+escapeHTML(line)+'</span>'
   return true
  }
+ for(const a of g.lifts)if(dist(a,p)<35)tag(a,4,a.name+' · G','#87ffae')
  for(const v of g.sites)if(dist(v,p)<28)tag(v,4.35,v.name,'#70ffe0')
  for(const o of g.residents().filter(o=>!(o.hiddenUntil>w.time)&&dist(p,o)<12).sort((a,b)=>dist(p,a)-dist(p,b))){
   if(!spoken&&o.since<=w.time&&w.time-o.since<2.8)spoken=tag(o,2.4,o.name+' · '+o.line,'#ffdc96')
@@ -321,10 +367,11 @@ function townHud(){
  if(g.focused&&g.focused.age>=18&&!g.focused.dead)tag(g.focused,2.16,g.focused.name+' · '+Math.ceil(g.focused.hp)+' HP',g.focused.hands>w.time?'#ff785a':'#ffe6c5')
  else if(c)tag(c,2.1,c.name+' · '+g.activity(c),'#ffffff')
  let radar=''
- for(const v of [...g.sites,...g.residents()]){
+ for(const v of [...g.sites,...g.residents(),...g.lifts]){
+  if(v.level!=null&&v.level!==p.level)continue
   const dx=v.x-p.x,dz=v.z-p.z
   if(v.hiddenUntil>w.time||dx*dx+dz*dz>31*31)continue
-  radar+='<i style="left:'+(50+1.4*(dx*cos(p.a)-dz*sin(p.a)))+'%;top:'+(50-1.4*(dz*cos(p.a)+dx*sin(p.a)))+'%;color:'+(v.i!=null?'#65ffe5':'#ffd084')+'">'+(v.i!=null?'◆':'•')+'</i>'
+  radar+='<i style="left:'+(50+1.4*(dx*cos(p.a)-dz*sin(p.a)))+'%;top:'+(50-1.4*(dz*cos(p.a)+dx*sin(p.a)))+'%;color:'+(v.level==null?'#87ffae':v.i!=null?'#65ffe5':'#ffd084')+'">'+(v.level==null?'▲':v.i!=null?'◆':'•')+'</i>'
  }
  $('map').innerHTML=radar
  labels.innerHTML=html
@@ -522,9 +569,9 @@ function show(){
   card.innerHTML='<small>'+tag+'</small><h2>'+title+'</h2><p>'+body+'</p><button id="go">'+button+'</button>'
   $('go').onclick=action
  }
- if(g.town){chatter?.abort();if(g.mode!=='visit')synth?.cancel();townPanel(card);return}
+ if(g.town){chatter?.abort();if(g.mode!=='visit')stopSpeech();townPanel(card);return}
  if(g.mode==='title'){
-  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>KÖDPIAC &nbsp; // &nbsp; SZABAD ÉLET</small><p>Reggel a műhelyben dolgoznak, délután a piacon találkozol velük. Mire a Fényklub kinyit, már mindenki tudja, ki kivel jár. Itt te döntöd el, mivel töltöd a napod.</p><button id="go">BELÉPEK A NEGYEDBE ▶</button><button id="campaign">KAMPÁNY</button><button id="guide">KAMPÁNY SÚGÓ</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
+  card.innerHTML='<small>07  /  BUDAPEST  •  2091</small><h1>PLASMA<span>CITY</span></h1><small>KÖDPIAC &nbsp; // &nbsp; SZABAD ÉLET</small><p>Lent a piac, felette a Neonárkád, a felhők alatt a Tetőkert. A déli liftet balra találod. Menj a fénykörbe, és nyomd meg a G-t!</p><button id="go">BELÉPEK A NEGYEDBE ▶</button><button id="campaign">KAMPÁNY</button><button id="guide">KAMPÁNY SÚGÓ</button><div id="ai">QWEN 4 · ellenőrzés…</div>'
   $('go').onclick=enterTown
   if(saved){
    $('campaign').textContent='KAMPÁNY FOLYTATÁSA ▶'
@@ -644,18 +691,20 @@ onkeydown=e=>{
   return
  }
  if(g.town&&g.mode==='play'){
+  if(e.code==='KeyI'){testVoice();return}
+  if(e.code==='KeyF'){e.preventDefault();if(mic)finishMic(mic);else startMic(true);return}
   if(e.code==='KeyT'){e.preventDefault();startMic();return}
   if(e.code==='KeyB'&&!mic){lang=lang==='hu'?'en':'hu';g.say(lang==='hu'?'Magyar mikrofon':'Angol mikrofon');return}
   if(mic&&e.code==='Escape'){cancelMic('Megszakítva');return}
  }
  if(g.town&&e.code==='KeyN'){
-  voiceOn=!voiceOn;refreshVoices();voiceFault=false;synth?.cancel()
-  if(voiceOn&&voices.length)speak({id:0},'Hello! Can you hear me?',true)
-  g.say(!voiceOn?'Beszéd ki':voices.length?'Angol beszéd':'Nincs helyi angol hang · feliratok aktívak')
+  voiceOn=!voiceOn;refreshVoices();voiceFault=false;stopSpeech()
+  if(voiceOn)testVoice()
+  g.say(!voiceOn?'Beszéd ki':'Angol beszéd')
   return
  }
  if(e.code==='KeyU'&&g.mode==='play'){scoreOff=!scoreOff;mixMusic();g.say(scoreOff?'Zene ki':'AFTER CURRENT · 120 BPM');return}
- if(e.code==='KeyM'){muted=!muted;mixMusic();if(muted)synth?.cancel();g.say(muted?'Hang ki':'Hang be');return}
+ if(e.code==='KeyM'){muted=!muted;mixMusic();if(muted)stopSpeech();g.say(muted?'Hang ki':'Hang be');return}
  if(e.code==='KeyP'||e.code==='Escape'){
   if(g.mode==='pause')resume();else pause()
   return
@@ -663,7 +712,7 @@ onkeydown=e=>{
  if(g.mode!=='play'){if(e.code==='Enter'&&$('go'))$('go').click();return}
  e.preventDefault();keys[e.code]=true;g.action(e.code);show()
 }
-onkeyup=e=>{keys[e.code]=false;if(e.code==='KeyT')finishMic(mic)}
+onkeyup=e=>{keys[e.code]=false;if(e.code==='KeyT'&&!mic?.auto)finishMic(mic)}
 onblur=()=>{cancelMic();keys={};pause()}
 window.addEventListener('pagehide',()=>cancelMic())
 canvas.oncontextmenu=e=>e.preventDefault()

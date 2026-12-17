@@ -2,12 +2,12 @@
 
 ![Játékkép a Ködpiacról](last-signal/market.png)
 
-A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját napirend szerint él. Délután négykor érkezel. Menj a csíkos piaci sátorhoz, a körön belül G-vel vegyél vacsorát, E-vel szólíts meg valakit. Megkínálhatod, aztán meghívhatod a teaházba. Este hat után kövesd a lakókat a Fényklubba.
+A **Belépek a negyedbe** gomb szabad városéletet indít. A 48 induló lakó saját napirend szerint él. Délután négykor érkezel. Menj a csíkos piaci sátorhoz, a körön belül G-vel vegyél vacsorát, E-vel szólíts meg valakit. Megkínálhatod, aztán meghívhatod a teaházba. Este hat után kövesd a lakókat a Fényklubba.
 
 | Gomb | Szabad mód |
 | --- | --- |
 | WASD, Shift, Space, V | Séta, futás, ugrás, nézetváltás |
-| Tab | A nyolc helyszín és a lakók térképe |
+| Tab | Az aktuális szint térképe, liftek és lakók |
 | J | Hírek, családok, lakók és hatórás időugrás |
 | E | Beszélgetés a közelben, ajándék, közös program |
 | G | Helyszíni lehetőség, például vásárlás, munka vagy pihenés |
@@ -15,6 +15,8 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját na
 | 0, 1, 2 | Ököl, VX–7 puska, S–10 pisztoly |
 | 3, 4, 5 | Lángszóró, gránát, sokkolóbot |
 | 6, 7, 8 | Graviton, villámlánc, időzár |
+| I | Hangpróba, a némítást is feloldja |
+| F | Egy mondat, automatikus befejezés csendnél |
 | T, B | Mikrofon nyomva tartva, magyar / angol bemenet |
 | U | Csak a zene be és ki |
 | Y | Drónpróba indítása vagy leállítása a negyedben |
@@ -24,9 +26,15 @@ A **Belépek a negyedbe** gomb szabad városéletet indít. A 24 lakó saját na
 | K | Véres effektek és látható végtagsérülések be és ki |
 | P, Esc | Szünet, visszalépés |
 
+### Három bejárható szint
+
+A Ködpiac fölött a Neonárkád játékterme, rádióstúdiója, bárja és kapszulaháza vár. A Tetőkertben üvegház, kilátó, szabadtéri színpad és lakóudvar található. A szintek külön pályák, két közös lifttel. Az indulástól kissé balra előtted keresd a fénykört. A G a következő szintre visz, az R elrakott fegyvernél az előzőre. A felső szintek saját akadályokat és gyalogos útvonalakat kaptak. A szintváltás megszakítja az aktív drónpróbát.
+
+A lakók is használják a lifteket. Szabadidőben számít a társaság, a korábbi konfliktusok, a személyiség és a veszélyes helyszínek. A stúdióban vagy az üvegházban műszakot vállalhatsz. A közös programokhoz G-vel csatlakozhatsz. A J megmutatja, ki melyik szinten van. Meglévő mentésnél a játék egyszer ad hozzá 24 új lakót. Az összlétszám születések és halálesetek miatt eltérhet.
+
 ### Megszólítás és veszélyérzet
 
-A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel. Magától megszólíthat. Az E gombbal válaszolhatsz. A lakók egyszerű angol mondatokat használnak. Magyarul és angolul is írhatsz nekik. A böngésző helyi angol hangot keres, ennek hiányában a felirat olvasható. A Qwen a szöveget állítja elő. A sürgős figyelmeztetésekhez nem kell kivárni a modell válaszát.
+A szabad negyedben menj közel egy lakóhoz, és nézz felé elrakott fegyverrel. Magától megszólíthat. Az E gombbal válaszolhatsz. A lakók egyszerű angol mondatokat használnak. Magyarul és angolul is írhatsz nekik. A Windowsos játékszerver a telepített beszédhangokból készít WAV-ot, lehetőleg angol hanggal. A böngésző a zenével közös hangkimeneten játssza le. Tartalékként helyi böngészőhangot keres. Az I gomb rövid sípolást és angol tesztmondatot indít. Ha csak a sípolást hallod, nézd meg a hangállapotot a bal alsó sarokban. Ha semmit, ellenőrizd a böngészőlap némítását és a Windows hangerőkeverőben a böngésző kimenetét. A Qwen a szöveget állítja elő. A sürgős figyelmeztetésekhez nem kell kivárni a modell válaszát.
 
 Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segítségért kiálthat. L-lel időben elteheted a fegyvert. A szemtanúk elmenekülnek, a sérültek a klinikára igyekeznek. A felnőtt lakók maradandó sérülést szenvedhetnek és meghalhatnak. Ez a drónpróba közben is érvényes. A K csak a látványt kapcsolja ki. A gyerekek veszély esetén menedékbe vonulnak és nem sebezhetők.
 
@@ -34,8 +42,8 @@ Ha fegyvert szegezel egy felnőttre, aki lát, feltarthatja a kezét és segíts
 
 Windows alatt a mikrofonos változatot a **MIC.cmd** indítja. A Node.js mellé npm is kell. Első indításkor az indító a játékmappában telepíti a Transformers.js 3.8.1 csomagot, majd a szerver betölti a többnyelvű Whisper Base modellt (onnx-community/whisper-base, q8). Az első letöltéshez internet szükséges. A konzolban várd meg a „Whisper ready” sort. A Qwen 4 továbbra is a Basaltban fusson. A normál START.cmd és a gépelés a beszédcsomag nélkül is működik.
 
-1. Menj oda egy lakóhoz, vagy várd meg, amíg megszólít. Tartsd nyomva a T gombot, engedélyezd a böngészőnek a mikrofont. Ha az első engedélykérés megszakítja a játékot, térj vissza, és nyomd le ismét a T-t.
-2. A „Beszélj!” feliratnál mondd el a kérdésed, majd engedd el a T-t. A B magyar és angol bemenet között vált. A válasz egyszerű angol. Az N az angol beszédhangot kapcsolja.
+1. Menj oda egy lakóhoz, vagy várd meg, amíg megszólít. Nyomd meg egyszer az F-et vagy tartsd nyomva a T gombot, engedélyezd a böngészőnek a mikrofont. Ha az első engedélykérés megszakítja a játékot, térj vissza, és nyomd le ismét a T-t.
+2. A „Beszélj!” feliratnál mondd el a kérdésed, majd engedd el a T-t. F módban közel egy másodperc csend vagy egy újabb F lezárja a felvételt. A B magyar és angol bemenet között vált. A válasz egyszerű angol. Az N az angol beszédhangot kapcsolja.
 3. Felvétel közben az Esc megszakítja a kérést. A felvétel legfeljebb 12 másodperc. A hang kizárólag a helyi játékszerverre megy. A Whisper a processzoron fut. A játék hangfájlt nem ír ki, a felismert szöveg és az NPC emlékei a böngésző helyi mentésében maradhatnak.
 4. Menet közben a város órája jár. Ha messzire mész, a lakó veszélybe kerül vagy menüt nyitsz, a beszélgetés megszakad. A közös program, emlékezet és bizalom ugyanúgy működik, mint az E gombos szöveges módban.
 

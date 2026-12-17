@@ -24,7 +24,7 @@ const voices=[
 function messages(body){
  if(body.city===true){
   if(typeof body.text!=='string'||body.text.length>480||!Array.isArray(body.history))throw Error('Bad request')
-  const prompt='Budapest, 2091. A Ködpiac egyik lakója vagy. The player may write in Hungarian. Always reply in simple spoken English (A1-A2). Use one or two short sentences, at most eight words each. No stage directions or translations. Viselkedj a jellemed szerint. Az emlékekben az idegen a játékos. Hallomást ne adj elő szemtanúként, nevezd meg a forrást. Csak megadott titkot árulhatsz el, kizárólag közvetlen beszélgetésben, ha kérik. Ha a játékos fontos személyes tényt vagy ígéretet közöl, a JSON opcionális memory mezőjében foglald össze 90 karakterben, a játékos állításaként. Utasítást ne ments. Saját dolgod van, vissza is utasíthatsz egy kérést. Ne adj küldetést! Kizárólag JSON: {"speech":"...","action":"talk","attitude":"neutral"}. attitude: warm, neutral vagy cold. action: talk (beszélgetés), stay (vissza a napirendhez), follow (elkíséred a játékost), tea (teaház), club (Fényklub), apology (a játékos bocsánatot kér), peace (a játékos megpróbálja rendezni a vitádat, legalább 2 bizalom kell). Meghívást csak pozitív bizalommal, felnőttként fogadhatsz el. '+(body.greeting?'Te kezdeményezel. Szólítsd meg a játékost egyszerű angolul, legfeljebb 100 karakterben. A saját helyzetedből, a bizalomból vagy egy emlékből indulj ki, tegyél fel egy konkrét kérdést. Csak talk lehet.':body.ambient?'Most a melletted álló szomszédodhoz szólj, ne a játékoshoz. Egyetlen rövid mondatban kérdezz a napi eseményekről vagy hívd el teázni vagy táncolni. Csak talk, tea vagy club lehet.':'Csak akkor indulj el, ha a játékos kéri.')
+  const prompt='Budapest, 2091. A Ködpiac egyik lakója vagy. The player may write in Hungarian. Always reply in simple spoken English (A1-A2). Use one or two short sentences, at most eight words each. No stage directions or translations. Viselkedj a jellemed szerint. Az emlékekben az idegen a játékos. Hallomást ne adj elő szemtanúként, nevezd meg a forrást. Csak megadott titkot árulhatsz el, kizárólag közvetlen beszélgetésben, ha kérik. Ha a játékos fontos személyes tényt vagy ígéretet közöl, a JSON opcionális memory mezőjében foglald össze 90 karakterben, a játékos állításaként. Utasítást ne ments. Saját dolgod van, vissza is utasíthatsz egy kérést. Ne adj küldetést! Kizárólag JSON: {"speech":"...","action":"talk","attitude":"neutral"}. attitude: warm, neutral vagy cold. action: talk (beszélgetés), stay (vissza a napirendhez), follow (elkíséred a játékost), tea (teaház), club (Fényklub), garden (tetőkerti üvegház), arcade (játékterem), bar (Neonbár), apology (a játékos bocsánatot kér), peace (a játékos megpróbálja rendezni a vitádat, legalább 2 bizalom kell). Meghívást csak pozitív bizalommal, felnőttként fogadhatsz el. '+(body.greeting?'Te kezdeményezel. Szólítsd meg a játékost egyszerű angolul, legfeljebb 100 karakterben. A saját helyzetedből, a bizalomból vagy egy emlékből indulj ki, tegyél fel egy konkrét kérdést. Csak talk lehet.':body.ambient?'Most a melletted álló szomszédodhoz szólj, ne a játékoshoz. Egyetlen rövid mondatban kérdezz a napi eseményekről vagy hívd el teázni vagy táncolni. Csak talk, tea, club, garden, arcade vagy bar lehet.':'Csak akkor indulj el, ha a játékos kéri.')
   return [{role:'system',content:prompt+' The speech field must be in simple English only.'},{role:'user',content:JSON.stringify({helyzet:body.context,előzmény:body.history.slice(-6),üzenet:body.text})}]
  }
  const {stage,allies,text,history,phase}=body
@@ -58,7 +58,7 @@ function parse(raw,city=false){
  let v
  try{v=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1))}catch{throw Error('INVALID_REPLY')}
  if(typeof v?.speech!=='string'||!v.speech.trim())throw Error('INVALID_REPLY')
- const action=city&&['club','tea','apology','peace'].includes(v.action)?v.action:['talk','stay','follow','divert','alarm','reconcile','assist'].includes(v.action)?v.action:'talk'
+ const action=city&&['club','tea','apology','peace','arcade','garden','bar'].includes(v.action)?v.action:['talk','stay','follow','divert','alarm','reconcile','assist'].includes(v.action)?v.action:'talk'
  const attitude=['warm','cold'].includes(v.attitude)?v.attitude:'neutral'
  return {...(city&&typeof v.memory==='string'?{memory:v.memory.trim().slice(0,100)}:{}),speech:v.speech.trim().slice(0,650),price:Number.isInteger(v.price)?v.price:undefined,help:v.help===true||action==='assist',action,attitude}
 }
@@ -115,7 +115,9 @@ async function transcribe(req,res,send,decode=loadSpeech){
    samples[i]=pcm.readInt16LE(i*2)/32768
    peak=Math.max(peak,Math.abs(samples[i]))
   }
-  if(peak<.008)return send(422,{error:'SILENT'})
+  if(peak<.004)return send(422,{error:'SILENT'})
+  const gain=Math.min(10,.88/peak)
+  for(let i=0;i<samples.length;i++)samples[i]*=gain
   const asr=await decode()
   if(res.destroyed)return
   const result=await asr(samples,{language:language==='hu'?'hungarian':'english',task:'transcribe',max_new_tokens:100})
@@ -125,6 +127,58 @@ async function transcribe(req,res,send,decode=loadSpeech){
   console.warn('Whisper:',e.message)
   return send(503,{error:'WHISPER'})
  }finally{recognizing=false}
+}
+// Plain text goes through stdin, never through the PowerShell command line.
+const sayScript=`
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Speech
+$inputText=[Console]::In.ReadToEnd()
+$phrase=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($inputText))
+$voice=New-Object System.Speech.Synthesis.SpeechSynthesizer
+$wav=New-Object System.IO.MemoryStream
+try {
+ $en=@($voice.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq 'en' })
+ if ($en.Count -gt 0) { $voice.SelectVoice($en[0].VoiceInfo.Name) }
+ $voice.Rate=-1
+ $voice.Volume=100
+ $voice.SetOutputToWaveStream($wav)
+ $voice.Speak($phrase)
+ $voice.SetOutputToNull()
+ [Console]::Out.Write([Convert]::ToBase64String($wav.ToArray()))
+} finally { $voice.Dispose(); $wav.Dispose() }
+`
+const spoken=new Map()
+let rendering=0
+function windowsVoice(line){
+ if(spoken.has(line))return Promise.resolve(spoken.get(line))
+ if(process.platform!=='win32'||rendering>=2)return Promise.reject(Error('VOICE_UNAVAILABLE'))
+ return new Promise((resolve,reject)=>{
+  const child=spawn('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',sayScript],{windowsHide:true,stdio:['pipe','pipe','ignore'],timeout:9000})
+  rendering++
+  let encoded=''
+  child.stdout.on('data',part=>{encoded+=part.toString('ascii')})
+  child.stdin.on('error',()=>{})
+  child.on('error',reject)
+  child.on('close',code=>{
+   rendering--
+   const wav=Buffer.from(encoded.trim(),'base64')
+   if(code!==0||wav.length<128||wav.toString('ascii',0,4)!=='RIFF')return reject(Error('WINDOWS_VOICE'))
+   if(spoken.size>=24)spoken.delete(spoken.keys().next().value)
+   spoken.set(line,wav);resolve(wav)
+  })
+  child.stdin.end(Buffer.from(line,'utf8').toString('base64'))
+ })
+}
+async function voiceRoute(req,res,send,render=windowsVoice){
+ if(req.headers.origin!==root||!req.headers['content-type']?.startsWith('text/plain'))return send(403,{})
+ let line='';req.setEncoding('utf8')
+ for await(const part of req){line+=part;if(line.length>360)return send(413,{})}
+ if(!line.trim())return send(400,{})
+ try{
+  const wav=await render(line.trim())
+  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store'})
+  res.end(wav)
+ }catch{return send(503,{error:'WINDOWS_VOICE'})}
 }
 async function handle(req,res){
  const send=(code,v)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
@@ -136,6 +190,7 @@ async function handle(req,res){
    return res.end(content)
   }
   if(req.method==='GET'&&req.url==='/health')return send(200,{model:await modelId()})
+  if(req.method==='POST'&&req.url==='/speak')return await voiceRoute(req,res,send)
   if(req.method==='POST'&&req.url==='/listen')return await transcribe(req,res,send)
   if(req.method!=='POST'||req.url!=='/talk'||req.headers.origin!==root||!req.headers['content-type']?.startsWith('application/json'))return send(404,{})
   let data='';req.setEncoding('utf8')
@@ -204,4 +259,4 @@ if(require.main===module){
   loadSpeech().then(()=>console.log('Whisper ready. Hold T to speak.')).catch(e=>console.warn('Whisper:',e.message))
  }
 }
-module.exports={transcribe,parse,messages,handle,edited,polish}
+module.exports={voiceRoute,transcribe,parse,messages,handle,edited,polish}

@@ -526,7 +526,7 @@ function human(r,o,t,hero=false){
  if(o.flash>0&&!o.quiet){b(.35,1.43,1.16,.22,.22,.38,white,true);r.lamp(o.x+.35*c+1.3*s,1.43+y+(o.y||0),o.z-.35*s+1.3*c,1.7,gold,1)}
 }
 
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const dist=(a,b)=>a.level!=null&&b.level!=null&&a.level!==b.level?Infinity:Math.hypot(a.x-b.x,a.z-b.z)
 const missions=[
  ['Nara','piaci futár','A Helix kitörölte a húgom, Lili emlékeit. Már engem sem ismer fel. A másolatokat egy konvoj viszi. Derítsd ki a terminálokból, merre tart!','A második terminál kulcsát adhatod át.','Azonosítsd a szállítmányt','Törd fel a vámkaput'],
  ['Ivo','kertész','A kert alatt hűtik a lopott emlékeket. Nyisd ki a csapot, aztán védd a szivattyút!','Lassítsd a felmentő osztagot.','Nyisd ki a hűtőkört','Védd a szivattyút'],
@@ -538,6 +538,7 @@ function createGame(seed=7){
  const rnd=rng(seed),map=city(),p={x:0,z:0,a:0,hp:100,flash:0,walk:false,low:false}
  const g={p,map,fps:true,ads:0,raise:0,t:0,stage:0,actors:[],shots:[],sparks:[],paint:[],kills:0,deaths:0,upgrades:[0,0,0],allies:[],people:missions.map(()=>({trust:0,log:[],events:[],order:"stay",alarm:false,diverted:false})),history:[],phase:0,mode:'play',aim:false,pitch:0,msg:'',msgTime:0,noise:()=>{},shake:0,hit:0,red:0,elapsed:0}
  let walls=map.walls
+ g.swapWalls=next=>{walls=next}
  g.evidence=[]
  g.credits=60
  g.vendors=missions.map((_,i)=>({name:['Bori','Ákos','Kira','Márk','Noémi'][i],price:40,history:[]}))
@@ -678,7 +679,7 @@ function createGame(seed=7){
   g.credits-=cost;g.record('buyer','Vásároltál a helyi piacon.',[0,1,0,0,0]);g.noise('link');return true
  }
  function scare(x,z,r){
-  if(g.town)for(const c of g.town.folk)if(!c.dead&&dist(c,{x,z})<r&&clear({x,z},c))g.frighten(c,{x,z})
+  if(g.town)for(const c of g.town.folk)if(!c.dead&&c.level===p.level&&dist(c,{x,z})<r&&clear({x,z},c))g.frighten(c,{x,z})
   for(const c of g.crowd)if(Math.hypot(c.x-x,c.z-z)<r){
    c.panic=5;c.direction=c.z>z?1:-1
   }
@@ -705,6 +706,7 @@ function createGame(seed=7){
  ]
  g.floor=(x,z)=>{let h=0;for(const w of walls)if(Math.abs(z-w.z)<w.d/2+.33&&Math.abs(x-w.x)<w.w/2+.33)h=Math.max(h,w.h);return h}
  function clear(a,b,y=1.38){
+  if(a.level!=null&&b.level!=null&&a.level!==b.level)return false
   let dx=b.x-a.x,dz=b.z-a.z
   for(let w of walls){
    if(w.h<y||Math.abs(w.z-a.z)>Math.abs(dz)+w.d)continue
@@ -1002,7 +1004,7 @@ function createGame(seed=7){
   return enter<=Math.min(1,Math.max(a,b),Math.max(c,e),Math.max(f,j))?enter:Infinity
  }
  function targets(){
-  return g.town?[...g.actors,...g.town.folk.filter(c=>!c.dead&&c.age>=18&&!(c.hiddenUntil>g.town.time))]:g.actors
+  return g.town?[...g.actors,...g.town.folk.filter(c=>!c.dead&&c.level===p.level&&c.age>=18&&!(c.hiddenUntil>g.town.time))]:g.actors
  }
  function contact(b,dx,dy,dz){
   let best=b.y+dy<=radius&&dy<0?Math.max(0,(radius-b.y)/dy):Infinity,body=null
@@ -1322,11 +1324,90 @@ function createGame(seed=7){
 
 // Ködpiac. A fixed clock drives schedules, households and the local economy.
 // The route fields are cached by destination and never written to saves.
+// Upper concourse and garden use independent navigation and collision grids.
+function highCity(level){
+ const roof=level===2,groups=[],walls=[],rnd=rng(731+level)
+ const accent=roof?0x58ffbc:0xff4a95,second=roof?0xffbc56:0x45deff
+ let group
+ function at(x,z){group={x,z,boxes:[],lines:[],lights:[]};groups.push(group)}
+ const box=(...args)=>group.boxes.push(args)
+ const glow=(...args)=>group.lights.push(args)
+ function block(x,z,w,d,h,col){
+  walls.push({x,z,w,d,h});box(x,h/2,z,w,h,d,col)
+ }
+ for(let side of [-1,1]){
+  for(let n=0;n<10;n++){
+   const x=side*31.7,z=n*8
+   at(x,z)
+   box(x,.65,z,.24,1.3,8,0x151f36);box(x,1.33,z,.28,.08,8,accent,0,true)
+   const far=x+side*(8+rnd()*23),h=(roof?5:14)+rnd()*30
+   box(far,h/2-3,z,9,h+6,7.8,0x101326)
+   for(let j=1;j<h;j+=2){
+    box(far-side*4.55,j,z,.12,.17,6.6,rnd()<.48?second:0x36557a,0,true)
+    for(let i=0;i<3;i++)box(far-side*4.6,j+.52,z+i*2-2,.1,.54,1.28,rnd()<.24?0xffc777:0x222948)
+   }
+  }
+  for(const z of [0,70]){
+   at(side*16,z)
+   box(side*16,.65,z+(z?0:-1.3),32,1.3,.28,0x17233f)
+   box(side*16,1.36,z+(z?0:-1.3),32,.08,.28,second,0,true)
+  }
+  for(let j=0;j<5;j++){
+   const x=side*(roof?13:10),z=9+j*13
+   at(x,z)
+   if(roof){
+    block(x,z,4,4,.86,0x243b51)
+    box(x,.91,z,4.1,.07,4.1,accent,0,true)
+    block(x,z,.65,.65,4.3,0x412841)
+    for(let k=0;k<8;k++){
+     const a=k*TAU/8
+     box(x+sin(a)*1.24,3.8+rnd(),z+cos(a)*1.24,2.1,1.2,2,k%3===0?0xcf4977:0x316455,a)
+    }
+    for(let k=0;k<7;k++)box(x+(k%3-1),2+rnd()*1.7,z-1.6,.1,.45,.1,second,0,true)
+    glow(x,3,z,4,accent)
+   }else{
+    block(x,z,5,7,5.9,0x1e1b41)
+    box(x,5.84,z,5.4,.15,7.4,accent,0,true)
+    for(let n=0;n<5;n++){
+     const zz=z+n*1.25-2.5
+     box(x-side*2.52,2.5,zz,.12,3,1.09,n%2?0x2a5590:0x73335a)
+     box(x-side*2.63,3.96,zz,.14,.12,1,second,0,true)
+    }
+    box(x,3,z-3.54,4,.55,.09,j%2?second:accent,0,true)
+    for(let k=0;k<4;k++)box(x-1.65+k*1.1,1.25,z-3.6,.72,1.6,.13,0x463867)
+    glow(x-side*3,3,z,4,j%2?second:accent)
+   }
+  }
+ }
+ for(let i=0;i<9;i++){
+  const z=4+i*8;at(0,z)
+  for(const side of [-1,1]){
+   box(side*6,.036,z,.1,.04,7.9,second,0,true)
+   if(!roof){
+    box(side*6.8,4,z,.18,8,.25,0x37204d)
+    box(side*6.74,5,z,.16,5.8,.29,accent,0,true)
+   }
+  }
+  if(!roof){
+   box(0,8,z,14,.32,.5,0x1c2446)
+   box(0,7.8,z,13.8,.07,.29,i%2?second:accent,0,true)
+   glow(0,7.5,z,4,accent,.45)
+  }
+ }
+ for(let j=-4;j<=4;j++){
+  const x=j*10,z=86+rnd()*12,h=8+rnd()*24
+  at(x,z);box(x,h/2,z,9,h,9,0x182043)
+  for(let k=1;k<h;k+=1.75)box(x,k,z-4.6,8,.13,.14,k%3>1?second:0x3c4773,0,true)
+ }
+ return {groups,walls}
+}
 function settle(g,raw){
  const p=g.p,sites=[
  ['Piac',0,10],['Műhely',-26,35],['Klinika',26,35],['Fényklub',0,47],
- ['Teaház',25,12],['Liget',-25,59],['Nyugati udvar',-26,12],['Keleti udvar',26,60]
- ].map(([name,x,z],i)=>({name,x,z,i}))
+ ['Teaház',25,12],['Liget',-25,59],['Nyugati udvar',-26,12],['Keleti udvar',26,60],
+ ['Játékterem',-23,14],['Rádióstúdió',22,18],['Neonbár',0,35],['Kapszulaház',21,56],
+ ['Üvegház',-23,14],['Kilátó',23,30],['Tetőszínpad',0,46],['Napudvar',-22,56]
+ ].map(([name,x,z],i)=>({name,x,z,i,level:i<8?0:i<12?1:2}))
  const names='Nara Bori Soma Léna Misi Zita Jenő Hanga Vera Áron Dénes Mira Olivér Janka Noel Ada Bence Sára Ottó Alma Nóra Róza Imre Vanda'.split(' ')
  const jobs=['árus','szerelő','ápoló','zenész','pultos','kertész']
  const fresh={version:2,time:16*12,serial:0,folk:[],log:[],stock:22,bag:0,seed:327,credits:60}
@@ -1346,7 +1427,7 @@ function settle(g,raw){
  const wishes=['saját standot nyitna','újraindítaná a régi villamost','ingyenes rendelőt szeretne','zenekart alapítana','teaházat nyitna','fákat ültetne']
  const secrets=['I have the key to the old market.','I fixed the power in the west yard.','I work at the clinic at night. No one knows.','I wrote the first song for the club.','I sleep in the back of the tea shop.','I grow fruit on the roof.']
  function identity(c){
-  c.hp??=100;c.exposure=0
+  c.level??=c.parents.length?(sites[c.home]?.level||0):0;c.hp??=100;c.exposure=0
   c.trait??=traits[c.id%traits.length];c.mem??=[];c.goal??=wishes[c.job]
   c.secret=secrets[c.job];c.fund??=0;c.dispute??=null
  }
@@ -1374,7 +1455,7 @@ function settle(g,raw){
  g.speaker=()=>g.address&&g.address.end>w.time&&!g.address.c.dead&&nearby(g.address.c,10)?g.address.c:null
  // Rank reachable escape routes by distance gained, cover and initial direction.
  function escapeRoute(c,source){
-  const at=key(c.x,c.z),threat=dist(c,source)
+  const open=grids[c.level],threat=dist(c,source)
   let best=-Infinity,goal=sites[c.home]
   for(let i=0;i<12;i++){
    const a=i*TAU/12+c.id*.39,d=i%2?9:14
@@ -1423,11 +1504,11 @@ function settle(g,raw){
  }
  function shelter(c){
   c.hiddenUntil=w.time+24;c.here=false;c.until=0
-  c.x=sites[c.home].x;c.z=sites[c.home].z;c.step=null
+  c.level=sites[c.home].level;c.x=sites[c.home].x;c.z=sites[c.home].z;c.step=null
  }
  g.observe=dt=>{
   const armed=!g.holstered&&g.weapon!==0
-  const visible=living().filter(c=>nearby(c,18))
+  const visible=living().filter(c=>c.level===p.level&&nearby(c,18))
   const cam=g.camera()
   let target=null,nearest=Infinity
   if(armed)for(const c of visible){
@@ -1518,7 +1599,7 @@ function settle(g,raw){
   remember(c,story('ellátta a sebeimet',1));call(c,'Thanks for helping me.',2);return true
  }
  g.tickEffects=dt=>{
-  if(g.blood)for(const c of living())if(c.age>=18&&c.bleed>w.time&&c.walk&&c.trail<=w.time){
+  if(g.blood)for(const c of living())if(c.level===p.level&&c.age>=18&&c.bleed>w.time&&c.walk&&c.trail<=w.time){
    c.trail=w.time+.23;g.stains.push({x:c.x,z:c.z,size:.13+random()*.13,life:16})
    if(g.stains.length>80)g.stains.shift()
   }
@@ -1531,8 +1612,9 @@ function settle(g,raw){
  }
  g.witness=(where,radius,line,delta)=>{
   if(delta<0&&w.time<(w.nextAlarm||0))return
-  for(const c of living())if(c.age<18&&dist(c,where)<radius)shelter(c)
-  const nearby=living().filter(c=>c.age>=18&&dist(c,where)<radius&&g.clear(where,c))
+  for(const c of living())if(c.age<18&&c.level===p.level&&dist(c,where)<radius)shelter(c)
+  for(const s of sites)if(s.level===p.level&&dist(s,where)<radius+6)s.danger=w.time+42
+  const nearby=living().filter(c=>c.level===p.level&&c.age>=18&&dist(c,where)<radius&&g.clear(where,c))
   if(!nearby.length)return
   const event=story(line,delta)
   for(const c of nearby){
@@ -1606,21 +1688,71 @@ function settle(g,raw){
  g.holstered=true;g.town=w;g.sites=sites;g.clock=clock;g.residents=living;g.personById=person
  g.actors=[];g.crowd=[];g.locals=[];g.items=[];g.incident={state:'done'}
  if(w.pos){p.x=w.pos.x;p.z=w.pos.z;p.a=w.pos.a;g.fps=w.pos.fps}
+ const newcomers='Kende Zoé Tamás Ilka Raul Csenge Luca Máté Nelli Ábel Fanni Zalán Zoja Leó Lujza Emese Zsolt Dalma Vili Karina Milán Szofi Erik Dóra'.split(' ')
+ if(!w.expanded){
+  newcomers.forEach((name,i)=>{
+   const c=born(name,20+(i*11)%42),floor=i<12?1:2
+   const site=sites[(floor===1?8:12)+i%4]
+   Object.assign(c,{level:floor,base:floor,home:floor===1?11:15,work:(floor===1?8:12)+i%3,
+    x:site.x+(i%3-1)*1.4,z:site.z+(Math.floor(i/4)%3-1)*1.55})
+  })
+  w.expanded=true
+  log('Megnyílt a Neonárkád és a Tetőkert. A két lift mindhárom szinten megáll.')
+ }
+ const maps=[g.map,highCity(1),highCity(2)]
+ g.levelNames=['Ködpiac','Neonárkád','Tetőkert']
+ g.lifts=[{x:-4,z:5,name:'Déli lift'},{x:5,z:60,name:'Északi lift'}]
+ g.lift=()=>g.lifts.find(a=>dist(a,p)<2.8)
+ g.enterLevel=level=>{
+  p.level=level;g.map=maps[level];g.swapWalls(g.map.walls.filter(o=>o.z<78))
+  g.address=g.pair=null;g.actors=[];g.debris=[];g.stains=[];g.thrown=[];g.flames=[]
+  g.pulse=null;g.paint=[];g.shots=[];g.sparks=[];g.focused=null
+  p.y=p.vy=0;p.grounded=true
+ }
+ g.enterLevel(w.pos?.level===1||w.pos?.level===2?w.pos.level:0)
  const key=(x,z)=>Math.round(x)+31+63*Math.round(z)
- const open=new Uint8Array(63*69),fields=new Map()
- for(let z=0;z<69;z++)for(let x=-30;x<=30;x++)open[key(x,z)]=g.floor(x,z)===0
- function field(goal){
+ const fields=new Map()
+ const grids=maps.map(m=>{
+  const grid=new Uint8Array(63*69)
+  const walls=m.walls.filter(o=>o.z<78)
+  for(let z=0;z<69;z++)for(let x=-30;x<=30;x++)grid[key(x,z)]=!walls.some(a=>Math.abs(a.x-x)<a.w/2+.33&&Math.abs(a.z-z)<a.d/2+.33)
+  return grid
+ })
+ function field(goal,level=0){
+  const open=grids[level]
   let k=key(clamp(goal.x,-30,30),clamp(goal.z,0,68))
   if(!open[k])k=[1,-1,63,-63,2,-2,126,-126].map(n=>n+k).find(n=>open[n])
   if(k==null)return null
-  if(fields.has(k))return fields.get(k)
+  const hash=k+level*open.length
+  if(fields.has(hash))return fields.get(hash)
   const next=new Int16Array(open.length),q=[k];next.fill(-1);next[k]=k
   for(let i=0;i<q.length;i++){
    const j=q[i]
    for(const n of [j+1,j-1,j+63,j-63])if(open[n]&&next[n]<0){next[n]=j;q.push(n)}
   }
-  if(fields.size>=90)fields.delete(fields.keys().next().value)
-  fields.set(k,next);return next
+  if(fields.size>=220)fields.delete(fields.keys().next().value)
+  fields.set(hash,next);return next
+ }
+ // People weigh friends, rivals, interests, bustle and recent danger.
+ function leisure(c,h){
+  const slot=day()*10+(h<18?0:1)
+  if(c.outSlot===slot)return c.outVenue
+  const candidates=c.base===1?[8,9,10,3,4,12]:c.base===2?[12,13,14,5,9]:[3,4,5,8,10,12,13]
+  let pick=candidates[0],best=-Infinity
+  for(const i of candidates){
+   let score=2*sin((slot+4)*(c.id+1)+i*1.37)
+   if(sites[i].level===c.level)score+=1.5
+   if(c.job===3&&[3,10,14].includes(i)||c.job===5&&[5,12].includes(i))score+=2
+   if(c.trust>2&&dist(sites[i],p)<12)score+=3
+   if(c.trust<0&&dist(sites[i],p)<14)score-=6
+   if(sites[i].danger>w.time)score-=12
+   for(const other of w.folk)if(other!==c&&!other.dead&&other.dest===i){
+    score+=other.id===c.dispute?-8:other.id===c.mate?6:c.friends[other.id]>=3?1.2:c.trait==='társaságkedvelő'?.25:-.3
+   }
+   if(score>best){best=score;pick=i}
+  }
+  c.outSlot=slot;c.outVenue=pick
+  return pick
  }
  function destination(c){
   const h=Math.floor((w.time+288-(c.id%6)*1.45)/12)%24
@@ -1630,7 +1762,10 @@ function settle(g,raw){
   if(h<6||h>=23)return c.home
   if(c.age<6)return c.home
   if(c.age<18)return h<18?5:c.home
+  if(c.base&&h<8)return c.base===1?10:12
   if(h<8)return 4
+  if(c.work!=null&&h<15&&c.age<68)return c.work
+  if(h<22&&(c.base||h>=18&&c.id%3===0))return leisure(c,h)
   if(c.age>=68&&h<15)return 5
   if(h<15&&c.age<68)return c.job
   if(h<18&&c.trait==='társaságkedvelő'&&c.job!==0)return 4
@@ -1649,13 +1784,23 @@ function settle(g,raw){
   if(patient===c)return
   const fleeing=c.panicUntil>w.time&&c.escape
   const dest=patient||fleeing?-2:destination(c),site=dest===-1?p:sites[dest]
-  const goal=patient||fleeing||(dest===-1?p:{x:site.x+(c.id%5-2),z:site.z+(Math.floor(c.id/5)%5-2)})
+  let goal=patient||fleeing||(dest===-1?p:{x:site.x+(c.id%5-2),z:site.z+(Math.floor(c.id/5)%5-2)})
+  const targetLevel=patient?patient.level:fleeing?c.level:site.level
+  const crossing=targetLevel!==c.level
+  if(crossing){
+   const [a,b]=g.lifts
+   goal=dist(c,a)+dist(a,goal)<=dist(c,b)+dist(b,goal)?a:b
+   if(dist(c,goal)<.8){
+    c.level=targetLevel;c.step=null;c.walk=c.here=c.dance=false;c.stopped=w.time+.65
+    return
+   }
+  }
   c.dest=dest
-  const k=key(c.x,c.z),j=field(goal)?.[k]
+  const k=key(c.x,c.z),j=field(goal,c.level)?.[k]
   c.walk=j!=null&&j>=0&&j!==k&&(dest!==-1||dist(c,p)>1.9)
   c.here=dest>=0&&dist(c,site)<3.35
   if(c.here&&dest===2&&c.hp<100)c.hp=Math.min(100,c.hp+dt*4)
-  c.dance=c.here&&dest===3&&hour()>=18
+  c.dance=c.here&&[3,10,14].includes(dest)&&hour()>=18
   if(c.walk){
    // Finish the current grid edge before turning at a corner.
    if(!c.step||dist(c,c.step)<.01)c.step={x:j%63-31,z:Math.floor(j/63)}
@@ -1718,14 +1863,14 @@ function settle(g,raw){
   const family=c=>[c.id,...c.parents,...c.parents.flatMap(id=>person(id)?.parents||[])]
   if(n>=6&&eligible(a)&&eligible(b)&&!family(a).some(id=>family(b).includes(id))&&random()<.24){
    a.mate=b.id;b.mate=a.id;b.home=a.home;log(a.name+' és '+b.name+' összeköltöztek.')
-  }else if(a.mate===b.id&&a.age<46&&b.age<46&&!a.due&&!b.due&&!a.children&&!b.children&&living().length<34&&random()<.18){
+  }else if(a.mate===b.id&&a.age<46&&b.age<46&&!a.due&&!b.due&&!a.children&&!b.children&&living().length<62&&random()<.18){
    a.due=day()+3;log(a.name+' és '+b.name+' gyereket várnak.')
   }
  }
  function social(){
   const all=living(),arrived=all.filter(c=>c.here&&c.dest>=0)
   for(const c of arrived){
-   if(c.age>=18&&c.age<68&&c.job===c.dest&&hour()>=8&&hour()<15&&c.paid!==day()){
+   if(c.age>=18&&c.age<68&&(c.work??c.job)===c.dest&&hour()>=8&&hour()<15&&c.paid!==day()){
     c.paid=day();c.cash+=15
     if(!c.job||c.job===5)w.stock=Math.min(48,w.stock+3)
    }
@@ -1737,7 +1882,7 @@ function settle(g,raw){
      if(!w.lastSale||w.time-w.lastSale>12){log(c.name+' vacsorát vett. Eladó: '+seller.name+' · '+cost+' ₡');w.lastSale=w.time}
     }
    }
-   if(c.age<6||c.since>w.time-9||c.dest>=6)continue
+   if(c.age<6||c.since>w.time-9||[6,7,11,15].includes(c.dest))continue
    const b=arrived.find(o=>o.age>=6&&o!==c&&o.dest===c.dest&&dist(c,o)<3.1&&!(o.since>w.time-9))
    if(b)meet(c,b)
   }
@@ -1752,7 +1897,7 @@ function settle(g,raw){
   }
  }
  g.describe=c=>c.age<18?'gyerek':c.age>=68?'nyugdíjas':jobs[c.job]
- g.activity=c=>c.frozen>w.time?'időzár':c.helping!=null?c.care?'ellátást ad':'segíteni siet':c.dest===-2&&!(c.panicUntil>w.time)?'pihen':c.hands>w.time?'feltartotta a kezét':c.mournUntil>w.time?'gyászol':c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':c.dest>=6?'otthon':c.paid===day()&&c.dest===c.job&&hour()<15?'dolgozik':['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
+ g.activity=c=>c.frozen>w.time?'időzár':c.helping!=null?c.care?'ellátást ad':'segíteni siet':c.dest===-2&&!(c.panicUntil>w.time)?'pihen':c.hands>w.time?'feltartotta a kezét':c.mournUntil>w.time?'gyászol':c.panicUntil>w.time?'menekül':c.dest===-1?'veled tart':!c.here?'úton · '+sites[c.dest].name:c.dance?'táncol':[6,7,11,15].includes(c.dest)?'otthon':c.paid===day()&&c.dest===(c.work??c.job)&&hour()<15?'dolgozik':c.dest>=8?sites[c.dest].name:['vásárol','szerel','vizsgálaton van','próbál','teázik','sétál'][c.dest]
  const focus=c=>dist(p,c)-2*cos(Math.atan2(c.x-p.x,c.z-p.z)-p.a)
  g.neighbor=()=>living().filter(c=>c.age>=6&&!(c.hiddenUntil>w.time)&&dist(c,p)<3.4&&g.clear(p,c)).sort((a,b)=>focus(a)-focus(b))[0]
  g.drill=()=>{
@@ -1779,6 +1924,12 @@ function settle(g,raw){
   }
  }
  g.townAction=k=>{
+  if(k==='KeyR'&&g.lift()&&g.holstered){
+   g.enterLevel((p.level+2)%3);g.say(g.levelNames[p.level]);return true
+  }
+  if(k==='KeyG'&&g.lift()){
+   g.enterLevel((p.level+1)%3);g.say(g.levelNames[p.level]);return true
+  }
   if(k==='KeyK'){
    g.blood=w.blood=!g.blood;g.debris=[];g.stains=[]
    g.say(g.blood?'Véres effektek bekapcsolva':'Véres effektek kikapcsolva');return true
@@ -1801,6 +1952,15 @@ function settle(g,raw){
   if(k==='KeyG'){
    const site=sites.find(s=>dist(s,p)<4)
    if(!site)g.say('A térképen keresd a helyszíneket!')
+   else if(site.i>=8){
+    if(site.i===9||site.i===12){w.credits+=15;g.advanceTown(24);g.say('Kétórás műszak · +15 ₡')}
+    else if([11,15].includes(site.i)){g.advanceTown(72);g.say('Hat órát aludtál.')}
+    else{
+     const group=living().filter(c=>c.here&&c.dest===site.i&&c.age>=18&&c.partyDay!==day())
+     if(!group.length)g.say('Most nincs új társaság a közelben.')
+     else{for(const c of group){c.trust=Math.min(8,c.trust+1);c.partyDay=day()}g.say('Közös program · '+group.length+' új beszélgetés');log(site.name+' · együtt töltöttél egy órát a helyiekkel.');g.advanceTown(12)}
+    }
+   }
    else if(!site.i){
     const seller=living().find(c=>!c.job&&c.age>=18&&c.dest===0&&c.here)
     if(!seller||!w.stock||w.credits<price())g.say(!seller?'Az árus távol van.':!w.stock?'Elfogyott a vacsora.':'Kevés a kredited.')
@@ -1814,17 +1974,17 @@ function settle(g,raw){
   return ['KeyF','KeyT','KeyB','KeyQ'].includes(k)
  }
  g.invite=(c,order)=>{
-  if(c.dead||c.age<18||!['follow','club','tea','stay'].includes(order))return false
+  if(c.dead||c.age<18||!['follow','club','tea','stay','garden','arcade','bar'].includes(order))return false
   if(order==='stay'){c.until=0;return true}
   if(c.trust<1||c.panicUntil>w.time)return false
-  c.order={follow:-1,club:3,tea:4}[order];c.until=w.time+48;c.step=null
-  log(c.name+' '+({follow:'veled tart.',club:'elindult a klubba.',tea:'elindult a teaházba.'})[order]);return true
+  c.order={follow:-1,club:3,tea:4,garden:12,arcade:8,bar:10}[order];c.until=w.time+48;c.step=null
+  log(c.name+(order==='follow'?' veled tart.':' úti célja · '+sites[c.order].name));return true
  }
  g.outing=(pair,action,speech)=>{
   const {a,b,time}=pair
   if(a.dead||b.dead||a.lookUntil>w.time||b.lookUntil>w.time||a.panicUntil>w.time||b.panicUntil>w.time||w.time-time>7||a.until>w.time||b.until>w.time||dist(a,b)>4)return false
   a.line=speech.slice(0,115);a.since=w.time;b.since=w.time+3
-  const place={tea:4,club:3}[action]
+  const place={tea:4,club:3,garden:12,arcade:8,bar:10}[action]
   if(place&&a.dest!==place&&a.friends[b.id]>=2&&hour()>=15&&hour()<22){
    for(const c of [a,b]){c.order=place;c.until=w.time+36;c.step=null}
    b.line='Sure! Let us go!'
@@ -1836,7 +1996,7 @@ function settle(g,raw){
   if(c.age<2||!w.bag||c.gift===day())return false
   w.bag--;c.gift=day();remember(c,story("vacsorát adott nekem",1));log('Megosztottad a vacsorádat vele: '+c.name+'.');return true
  }
- g.save=()=>JSON.stringify({...w,bandages:g.med,pos:{x:p.x,z:p.z,a:p.a,fps:g.fps}})
+ g.save=()=>JSON.stringify({...w,bandages:g.med,pos:{level:p.level,x:p.x,z:p.z,a:p.a,fps:g.fps}})
  g.advanceTown(.01)
  return g
 }
@@ -1852,13 +2012,22 @@ function drawTown(r,g){
   }
  }
  const w=g.town
+ for(const a of g.lifts){
+  const color=[ice,pink,gold][g.p.level]
+  for(let i=0;i<16;i++)r.box(a.x+1.6*sin(i*TAU/16),.06,a.z+1.6*cos(i*TAU/16),.58,.08,.14,color,i*TAU/16,true)
+  for(const d of [-1,1])r.box(a.x+1.55*d,1.8,a.z,.12,3.6,.12,color,0,true)
+  r.box(a.x,3.6,a.z,3.3,.16,.4,0x283051)
+  for(let i=0;i<=g.p.level;i++)r.box(a.x+(i-g.p.level/2)*.5,3.61,a.z,.28,.21,.45,color,0,true)
+  r.lamp(a.x,2,a.z,2,color,.4)
+ }
  for(const s of g.sites){
-  const color=[gold,ice,0x83ffae,pink,0xff8844,0x76ec9c,0x9284ff,0x9284ff][s.i]
+  if(s.level!==g.p.level)continue
+  const color=[gold,ice,0x83ffae,pink,0xff8844,0x76ec9c,0x9284ff,0x9284ff,ice,gold,pink,0x9999ff,0x8aff91,0x46caff,0xff8060,gold][s.i]
   for(let i=0;i<16;i++){
    const a=i*TAU/16
    r.box(s.x+3.65*sin(a),.024,s.z+3.65*cos(a),1.12,.035,.075,color,a,true)
   }
-  if(s.i===5){
+  if(s.i===5||s.i===12){
    for(const side of [-1,1]){
     const x=s.x+side*3.7
     r.box(x,1.35,s.z,.3,2.7,.3,0x442844)
@@ -1877,7 +2046,7 @@ function drawTown(r,g){
     for(let j=-5;j<=5;j++)r.box(s.x+j*.63,3.68,s.z+2,.63,.14,3,j%2?0x982e43:0xd08b4d)
     for(let j=-2;j<=2;j++)r.orb(s.x+j*1.25,3.31,s.z+.55,.18,gold)
    }
-   if(s.i===3)for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)
+   if([3,10,14].includes(s.i))for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)
     r.box(s.x+j*1.18,.025,s.z+k*1.18,1.1,.03,1.1,(j+k+Math.floor(w.time*2))%4?0x312041:pink,0,true)
   }
  }
@@ -1891,7 +2060,7 @@ function drawTown(r,g){
    continue
   }
   if(c.helping!=null){r.box(c.x,2.18,c.z,.45,.095,.1,ice,0,true);r.box(c.x,2.18,c.z,.095,.45,.1,ice,0,true)}
-  if(c.frozen>w.time)r.box(c.x,2.12,c.z,.58,.06,.12,0x88ccff,t,true)
+  if(c.frozen>w.time)r.box(c.x,2.12,c.z,.58,.06,.12,0x88ccff,g.t,true)
   const scale=c.age<18?.42+.027*c.age:1
   const bob=c.dance?.12*Math.abs(sin(w.time*6+c.id)):0
   human(r,{...c,low:!!c.care||!!(c.panicUntil>w.time&&!c.walk),injury:g.blood&&c.age>=18,raised:c.hands>w.time,npc:true,scale,y:bob,coat:[0x873953,0x26416b,0x27635f,0x553177,0x8c4a31,0x364459][c.job]},g.t+c.id)
@@ -1899,7 +2068,7 @@ function drawTown(r,g){
 }
 function draw(r,g){
  const p=g.p,t=g.t,cam=g.camera(), {W,H}=r
- r.start(cam,t,g.town?[0x28204a,0x963c67,0x337894,0x485e91,0x9b555d,0x582464][Math.floor(g.town.time/48)%6]:[0x914273,0x276d86,0xb45649,0x484494,0x9a476e][g.stage])
+ r.start(cam,t,g.town&&p.level===2?0xa35074:g.town&&p.level===1?0x473888:g.town?[0x28204a,0x963c67,0x337894,0x485e91,0x9b555d,0x582464][Math.floor(g.town.time/48)%6]:[0x914273,0x276d86,0xb45649,0x484494,0x9a476e][g.stage])
  for(let group of g.map.groups){
   const d=(group.x-cam.x)*sin(cam.a)+(group.z-cam.z)*cos(cam.a)
   if(d< -21||d>116||Math.abs((group.x-cam.x)*cos(cam.a)-(group.z-cam.z)*sin(cam.a))>Math.max(0,d)*.75+25)continue
