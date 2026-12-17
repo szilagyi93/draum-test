@@ -325,9 +325,9 @@ void AFoundryRunner::Debris(UStaticMeshComponent* Part,V Force){
     Part->AddAngularImpulseInDegrees(Dice.VRand()*600,NAME_None,true);
     Spares.Add(Part);
     if(Spares.Num()>72){
-        TArray<USceneComponent*> Children;
-        Spares[0]->GetChildrenComponents(false,Children);
-        for(auto* Child:Children) Child->DestroyComponent();
+        TArray<USceneComponent*> AttachedParts;
+        Spares[0]->GetChildrenComponents(false,AttachedParts);
+        for(auto* Child:AttachedParts) Child->DestroyComponent();
         Spares[0]->DestroyComponent(); Spares.RemoveAt(0);
     }
 }
@@ -399,9 +399,9 @@ void AFoundryRunner::Sever(FStreetTarget& Bot,int Limb,V Force){
         Bot.Pieces[I]=nullptr;
         if(Gore) Debris(Part,Force+Dice.VRand()*137);
         else {
-            TArray<USceneComponent*> Children;
-            Part->GetChildrenComponents(false,Children);
-            for(auto* Child:Children) Child->DestroyComponent();
+            TArray<USceneComponent*> AttachedParts;
+            Part->GetChildrenComponents(false,AttachedParts);
+            for(auto* Child:AttachedParts) Child->DestroyComponent();
             Part->DestroyComponent();
         }
     }
@@ -457,9 +457,9 @@ void AFoundryRunner::Kill(FStreetTarget& Bot,V Force){
     for(auto* P:Bot.Pieces) if(P){
         if(Gore) Debris(P,Force+Dice.VRand()*240);
         else {
-            TArray<USceneComponent*> Children;
-            P->GetChildrenComponents(false,Children);
-            for(auto* Child:Children) Child->DestroyComponent();
+            TArray<USceneComponent*> AttachedParts;
+            P->GetChildrenComponents(false,AttachedParts);
+            for(auto* Child:AttachedParts) Child->DestroyComponent();
             P->DestroyComponent();
         }
     }
