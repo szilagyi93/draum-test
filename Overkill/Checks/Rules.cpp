@@ -3,7 +3,7 @@
 #include <cstdio>
 int main() {
     Night::Loadout gear;
-    for (int slot=0;slot<3;slot++) {
+    for (int slot=0;slot<Night::Count;slot++) {
         gear.Select(slot);
         auto def=Night::Arsenal[slot];
         for (int i=0;i<def.capacity;i++) {
@@ -33,5 +33,17 @@ int main() {
     target.Step(10);
     assert(std::abs(target.life-55.6f)<0.001f);
     assert(Night::WaveSize(1)+Night::WaveSize(2)+Night::WaveSize(3)==14);
+    assert(Night::Count==20 && Night::Cycle(19,1)==0 && Night::Cycle(0,-1)==19);
+    assert(Night::PitchInput(2,.5f,false)==1 && Night::PitchInput(2,.5f,true)==-1);
+    assert(Night::Limb(17)==3 && Night::Limb(5)==0 && Night::Limb(9)==1 && Night::Limb(16)==-1);
+    for(int w=0;w<Night::Count;w++){
+        assert(Night::Arsenal[w].damage>0);
+        if(Night::Radius(w)>0) {
+            assert(Night::Splash(w,0)==Night::Arsenal[w].damage);
+            assert(Night::Splash(w,Night::Radius(w))==0);
+        }
+    }
+    assert(Night::LeanInput(true,false)==-1 && Night::LeanInput(false,true)==1);
+    assert(Night::LeanInput(false,false)==0 && Night::LeanInput(true,true)==0);
     puts("OVERKILL_RULES_OK");
 }

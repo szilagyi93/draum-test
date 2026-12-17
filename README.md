@@ -22,14 +22,49 @@ Ezután elég az OVERKILL.bat. A megfelelő Git-ágon fast-forward frissítést 
 
 Enter után három hullámban 14 ellenfél érkezik. A két oldalsó rámpán elérhető erkélyekről a tánctérre látsz. Törd át a VIP-panelek alsó sorait, vagy lődd a narancssárga tartályokat. A robbanás téged is sebez. Minden kiiktatás 8 életerőt ad, három másodpercen belül újabb találati sorozattal nő a pontszorzó.
 
-| Gomb | Funkció |
+## Kezelés
+
+A P menüben fel/le nyíllal válassz sort, balra/jobbra állítsd az értéket. Gombcseréhez Enter, majd az új gomb. Foglalt gombnál a két művelet helyet cserél. P megszakítja a hozzárendelést. A Backspace visszaállítja az alapvezérlést és az érzékenységet. A beállítások a GameUserSettings.ini fájlba kerülnek. A menü billentyűzettel kezelhető.
+
+| Alapgomb | Funkció |
 | --- | --- |
 | WASD, Shift, dupla Space, X | Mozgás, sprint, dupla ugrás, kitérés |
+| Q / E nyomva | Kihajolás balra / jobbra. A fejedet ilyenkor is eltalálhatják. |
 | Bal és jobb egérgomb | Tűz és célzás |
-| 1, 2, 3 | Ívelt röppályájú plazmagolyók, lángszóró, duplacsövű |
+| F | Lámpa |
+| Tab | Fegyvertár, nyilakkal válassz, Enterrel szereld fel |
+| 1–9, 0 | A csoport tíz fegyvere sorrendben |
+| B, görgő | Csoportváltás, léptetés mind a húsz fegyveren |
 | R | Újratöltés, kör végén újrakezdés |
-| P, K | Harc szüneteltetése, véres hatások kapcsolása a következő találatokra |
+| P, K | Beállítások, véres hatások be/ki a következő találatokra |
 | F5, F10 | Pálya újraindítása, kilépés |
+
+### Fegyvertár
+
+| Csoport és gomb | Név | Hatás | Tár |
+| --- | --- | --- | --- |
+| A / 1 | Kinetic | Plazmagolyók | 36 |
+| A / 2 | Inferno | Lángszóró · utóégés | 90 |
+| A / 3 | Breach | Duplacsövű sörétes | 2 |
+| A / 4 | Prism | Folyamatos lézer | 80 |
+| A / 5 | Frag | Pattanó kézigránát | 4 |
+| A / 6 | Hailstorm | Aknavető · magas ív | 3 |
+| A / 7 | Tripwire | Tapadó közelségi akna | 5 |
+| A / 8 | Longbow | Átütő sínágyú | 4 |
+| A / 9 | Arc | Láncvillám | 12 |
+| A / 0 | Frost | Fagyasztó sorozat | 24 |
+| B / 1 | Reaper | Életerőt szív | 10 |
+| B / 2 | Wasp | Célkövető rakéta | 5 |
+| B / 3 | Blackout | EMP · területi bénítás | 3 |
+| B / 4 | Singularity | Gravitációs behúzás | 3 |
+| B / 5 | Razor | Pattogó korong | 9 |
+| B / 6 | Needle | Precíziós fejlövés | 8 |
+| B / 7 | Cyclone | Hatcsövű gépágyú | 130 |
+| B / 8 | Hellfire | Gyújtósörét | 6 |
+| B / 9 | Trident | Háromágú sortűz | 18 |
+| B / 0 | Judgement | Nehéz robbanótöltet | 1 |
+
+A Singularity lövedékével húzd egy helyre az ellenfeleket, majd válts az Arc láncvillámára. A Blackout rövid időre megbénítja a csoportot. A robbanótöltetekkel vigyázz közelről, a hatásuk fedezéken át is érvényesül. Az akna becsapódáskor élesedik, 24 másodperc után magától robban.
 
 ## Ellenőrzés és korlátok
 

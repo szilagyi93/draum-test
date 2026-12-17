@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "InputCoreTypes.h"
 #include "ArenaRules.h"
 #include "Foundry.generated.h"
 
@@ -11,13 +12,15 @@ class UStaticMeshComponent;
 class UMaterialInterface;
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
-class USoundWaveProcedural;
+class USpotLightComponent;
 
 struct FStreetTarget {
     Night::Heat State;
     FVector Pos, Knock=FVector::ZeroVector;
     float Timer=0, Phase=0, Speed=0, Stun=0;
     int Kind=0;
+    float Limbs[4]={39,33,39,33};
+    float Freeze=0, Wound=0;
     TArray<UStaticMeshComponent*> Pieces;
 };
 struct FClubProp {
@@ -30,6 +33,7 @@ struct FClubShot {
     float Life, Gravity, Damage;
     int Kind;
     UStaticMeshComponent* Mesh;
+    int Bounces=0;
 };
 
 UCLASS()
@@ -58,7 +62,20 @@ public:
     float HP=100, Flash=0, Hurt=0, ComboTime=0, Dash=0, Clock=0, Delay=0, Aim=0, Kick=0;
     int Wave=0, Score=0, Combo=0, Left=0, Broken=0;
     bool Won=false, Gore=true, PauseMenu=false, Started=false;
+    float Lean=0, Sensitivity=1, ZoomSensitivity=.57f, Recoil=0, KillFlash=0;
+    bool InvertY=false, Binding=false, Armory=false, LightOn=false;
+    int MenuRow=0;
+    TArray<FKey> Controls;
 private:
+    UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
+    void Preferences(bool Write);
+    bool HandleMenu(APlayerController* PC);
+    void Beam(FVector From,FVector To,int Color,float Width);
+    void Detonate(FVector At,int Slot);
+    void Spray(FVector At,FVector Direction,int Amount);
+    void Sever(FStreetTarget& Bot,int Limb,FVector Force);
+    void Detail(FStreetTarget& Bot,int Color);
+    void Report(int Slot);
     UPROPERTY() TObjectPtr<UCameraComponent> Eyes;
     UPROPERTY() TObjectPtr<USceneComponent> Grip;
     UPROPERTY() TObjectPtr<UStaticMesh> Cube;
