@@ -29,6 +29,10 @@ struct FStreetTarget {
     int Task=0;
     float Suppression=0, Peek=0;
     Night::Tactics Brain;
+    Night::Windup Tell;
+    bool Sniper=false;
+    float Lunge=0, TraceWait=0;
+    FVector StrikeLine=FVector::ZeroVector;
     FVector Sidestep=FVector::ZeroVector, Watch=FVector::ZeroVector;
     float Tagged=0, Flinch=0;
     FVector LastSeen=FVector::ZeroVector;
@@ -171,6 +175,11 @@ private:
     Night::Mortar Mortar;
     FVector FuseAt=FVector::ZeroVector, Camp=FVector::ZeroVector;
     float PulseWait=0, RingWait=0;
+    Night::Courier Freight;
+    UStaticMeshComponent* DroneCore=nullptr;
+    TArray<UStaticMeshComponent*> Spectrum;
+    float GunTime=1, HeadPing=0, DroneFlash=0, ScopeAlert=0, RushAlert=0;
+    void ClubLife(float Dt);
     void StreetTick(float Dt,bool TriggerArc);
     void SpawnWave();
     void StepEnemies(float Dt);

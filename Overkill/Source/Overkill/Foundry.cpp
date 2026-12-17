@@ -342,6 +342,40 @@ void AFoundryRunner::Build(){
         for(int J:{-1,0,1}) Trim(P+V(-22,J*37,0),V(4,17,109),Ink,1,FRotator(0,0,16));
         Sign(P+V(-25,0,74),TEXT("POWER"),0xFFDD65,42);
     }
+    // Bar graph rises behind the DJ booth. Only these narrow strips move.
+    for(int J=-14;J<=14;J++){
+        int Y=J*48;
+        Trim(V(1494,Y,320),V(14,42,94),Ink,1);
+        Spectrum.Add(Piece(R,V(1484,Y,280),V(6,31,10),J<0?Rose:Aqua,2));
+    }
+    for(int S:{-1,1}){
+        // Recessed booths and framed service windows on the upper balcony.
+        for(int J=0;J<6;J++){
+            int X=-430+J*363;
+            Trim(V(X,S*1480,695),V(325,28,440),Ink,1);
+            Trim(V(X,S*1459,885),V(317,8,7),S<0?Aqua:Rose,2);
+            for(int K=-2;K<=2;K++){
+                Trim(V(X+K*58,S*1460,685),V(50,13,311),K%2?0x233349:0x352945,1);
+                for(int N=0;N<5;N++) if((N*7+K+J*2+10)%4==0)
+                    Trim(V(X+K*58,S*1451,556+N*57),V(38,5,21),J%2?0xFFA452:0x86CBD5,2);
+            }
+            for(int K=0;K<4;K++) Trim(V(X,S*1444,789+K*17),V(307,9,7),Steel,1);
+        }
+        Sign(V(650,S*1430,926),S<0?TEXT("ION   /   RADIO"):TEXT("RAZOR   /   LIVE"),S<0?Aqua:Rose,66,S<0?90:-90);
+    }
+    DroneCore=Piece(R,V(0,0,410),V(100,100,100),Amber,3,false,FRotator::ZeroRotator,true);
+    DroneCore->SetCollisionResponseToAllChannels(ECR_Ignore);
+    DroneCore->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    DroneCore->SetVisibility(false);
+    Piece(DroneCore,V(0,0,30),V(118,127,33),Ink,1);
+    Piece(DroneCore,V(-58,0,31),V(5,89,9),Aqua,3);
+    for(int S:{-1,1}){
+        Piece(DroneCore,V(0,S*70,20),V(25,70,21),Steel,1);
+        Piece(DroneCore,V(0,S*105,20),V(79,48,42),Ink,1);
+        Piece(DroneCore,V(0,S*105,0),V(66,41,9),Aqua,3);
+        Piece(DroneCore,V(0,S*105,-11),V(41,32,14),Silver,1);
+    }
+    DroneCore->SetVisibility(false,true);
     BuildTank();
     Contact=GetActorLocation();
     Block(V(1730,0,382),V(460,1650,36),Ink);
@@ -657,6 +691,17 @@ void AFoundryRunner::Detail(FStreetTarget& Bot,int Color){
         auto* Deco=Piece(Stage->GetRootComponent(),Bot.Pos+Offset*K,D*K,C,Style,false,FRotator(Pitch,0,0),Round);
         Deco->AttachToComponent(Base,FAttachmentTransformRules::KeepWorldTransform);
     };
+    if(Bot.Sniper){
+        Plate(17,V(37,0,1),V(47,6,6),Ink);
+        Plate(17,V(15,0,10),V(24,9,10),Steel);
+        Plate(17,V(28,0,10),V(3,8,8),Lilac,3);
+        Plate(1,V(16,0,4),V(8,38,7),Lilac,3);
+    }else if(Bot.Kind==0){
+        for(int J:{7,13}){
+            Plate(J,V(8,0,0),V(32,32,31),Ink,1);
+            Plate(J,V(25,0,0),V(5,28,21),Amber,3);
+        }
+    }
     if(Bot.Human){
         // Adult street mercenaries: open faces, shaved sides, field jackets, harnesses.
         int Hair=Bot.Skin==0xD39168?0xBD653F:0x251A22;
@@ -834,6 +879,25 @@ void AFoundryRunner::Sever(FStreetTarget& Bot,int Limb,V Force){
     Bot.Wound=2.8f;
     Spray(Joint,Force,34);
 }
+void AFoundryRunner::ClubLife(float Dt){
+    Freight.tick(Dt);
+    DroneFlash=FMath::Max(0.f,DroneFlash-Dt);
+    for(int J=0;J<Spectrum.Num();J++){
+        float Height=12+FMath::Abs(FMath::Sin(Clock*5+J*.42f))*(23+Beat*310);
+        Spectrum[J]->SetWorldScale3D(V(.06,.31,Height*.01));
+        Spectrum[J]->SetWorldLocation(V(1484,(J-14)*48,278+Height*.5));
+    }
+    bool Flying=City && Freight.downtime<=0;
+    if(DroneCore->IsVisible()!=Flying){
+        DroneCore->SetVisibility(Flying,true);
+        DroneCore->SetCollisionEnabled(Flying?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
+    }
+    if(Flying){
+        double T=Clock*.73;
+        DroneCore->SetWorldLocationAndRotation(V(50+850*FMath::Sin(T),483*FMath::Cos(T),420+96*FMath::Sin(T*2)),
+            FRotator(3*FMath::Sin(T),0,11*FMath::Cos(T)));
+    }
+}
 void AFoundryRunner::StreetTick(float Dt,bool TriggerArc){
     const V Here=GetActorLocation();
     Turf.tick(Dt);
@@ -934,6 +998,7 @@ void AFoundryRunner::SpawnWave(){
         if(!Placed){ Enemies.Pop(); continue; }
         ++Left;
         B.Home=B.Pos;
+        B.Sniper=B.Kind==1 && (B.Pos.Z>300 || (I+Wave)%4==1);
         B.Speed=B.Kind==0?425:B.Kind==1?277:250;
         B.Timer=.7f+I*.38f;
         int C=City?(B.Gang?Rose:Aqua):B.Kind==2?Amber:B.Kind==1?Lilac:Rose;
@@ -1088,6 +1153,7 @@ void AFoundryRunner::UpdateRoutes(float Dt){
     MapGrid.route(MapGrid.nearest(Feet.X,Feet.Y,Feet.Z));
 }
 void AFoundryRunner::StepEnemies(float Dt){
+    ScopeAlert=RushAlert=0;
     if(Left>0) UpdateRoutes(Dt);
     const bool InShadow=Black[Night::Sector(GetActorLocation().X)];
     bool Covering=false;
@@ -1099,7 +1165,7 @@ void AFoundryRunner::StepEnemies(float Dt){
         B.Wound-=Dt;
         if(B.Wound>0 && Dice.FRand()<Dt*22) Spray(B.Pos+V(0,0,101),V::UpVector,2);
         B.Freeze-=Dt;
-        if(B.Freeze>0) continue;
+        if(B.Freeze>0){ B.Lunge=0; B.Tell.step(Dt,false,false); continue; }
         B.Timer-=Dt;
         B.Stun-=Dt;
         B.Suppression-=Dt;
@@ -1258,10 +1324,48 @@ void AFoundryRunner::StepEnemies(float Dt){
             if(Gap<(Rival?105:65)) Move=V::ZeroVector;
             if(!ClearLane(B.Pos+Move*140)) Move=Side*B.SideBias*.56;
         }
+        // Commit to a fixed line before the attack so a sidestep really works.
+        bool Scout=B.Sniper && !Rush && Dist>555;
+        bool CanWind=Visible && !B.Retired && B.Stun<=0 && B.Peek<=0 && B.Brain.dodge<=0 &&
+            ((Rush && !LostLegs && OnLevel && Dist>165 && Dist<690) || Scout);
+        if(B.Stun>0 || LostLegs || B.Retired || Street) B.Lunge=0;
+        bool Fresh=B.Tell.remaining<=0;
+        bool Release=B.Tell.step(Dt,CanWind,Rush);
+        if(B.Tell.remaining>0 || Release){
+            Move=V::ZeroVector;
+            if(Fresh) Tone(Rush?185.f:1090.f,.17f,.32f,.14f);
+            if(Fresh || (!Rush && B.Tell.remaining>.34f)) B.StrikeLine=Eyes->GetComponentLocation();
+            B.TraceWait-=Dt;
+            if(B.TraceWait<=0){
+                B.TraceWait=.075f;
+                Beam(Eye+Dir*41,Rush?B.StrikeLine-V(0,0,134):B.StrikeLine-V(0,0,24),Rush?Amber:Lilac,2);
+            }
+            if(Rush) RushAlert=.5f;
+            else ScopeAlert=1.05f-B.Tell.remaining;
+            if(Release){
+                if(Rush){
+                    B.StrikeLine=(B.StrikeLine-B.Pos).GetSafeNormal2D();
+                    B.Lunge=.35f;
+                }else{
+                    V Ray=(B.StrikeLine-Eye).GetSafeNormal();
+                    auto* Slug=Piece(Stage->GetRootComponent(),Eye,V(38,13,13),Lilac,3,false,Ray.Rotation(),true);
+                    Shots.Add({Eye,Ray*4800,2,0,27.f,Hostile,Slug});
+                    Tone(118,.3f,.5f,.5f);
+                }
+                B.Timer=1.1f;
+            }
+        }
+        if(B.Lunge>0){
+            Move=B.StrikeLine;
+            Dir=Move; Side=V::CrossProduct(V::UpVector,Dir);
+            if(V::Dist(B.Pos+V(0,0,90),GetActorLocation())<145){
+                HurtPlayer(22); B.Lunge=0; B.Timer=1.25f;
+            }
+        }
         if(B.Stun>0 || LostLegs==2 || B.Retired) Move=V::ZeroVector;
         if(LostLegs==2 || B.Retired) B.Knock=V::ZeroVector;
         bool Moving=!Move.IsNearlyZero();
-        V Offset=(Move.GetClampedToMaxSize(1)*((B.Brain.dodge>0?638:B.Speed)*(1-.41*LostLegs))+B.Knock)*Dt;
+        V Offset=(Move.GetClampedToMaxSize(1)*((B.Lunge>0?1850:B.Brain.dodge>0?638:B.Speed)*(1-.41*LostLegs))+B.Knock)*Dt;
         FHitResult H;
         if(ClearLane(B.Pos+Offset)) B.Pos+=Offset;
         else{
@@ -1325,6 +1429,12 @@ void AFoundryRunner::StepEnemies(float Dt){
             }
             continue;
         }
+        if(B.Lunge>0){
+            B.Lunge=FMath::Max(0.f,B.Lunge-Dt);
+            if(B.Lunge<=0) B.Stun=.58f;
+            continue;
+        }
+        if(Scout || B.Tell.remaining>0 || Release) continue;
         bool Pinning=B.Brain.suppress(!Rush,B.Burst>0) && !B.Watch.IsNearlyZero();
         if(B.Brain.unseen>.69f) B.Burst=0;
         if(!Rush && !Blocked && B.Timer>0 && B.Timer<.24f && B.Burst==0 && !B.Retired && B.Stun<=0 && B.Peek<=0){
@@ -1474,6 +1584,24 @@ void AFoundryRunner::Impact(FClubShot& Shot,const FHitResult& H){
     V Force=Shot.Vel.GetSafeNormal()*(270+Night::Arsenal[W].kick*590);
     bool Flame=W==Night::Inferno || W==Night::Hellfire;
     auto* Part=H.GetComponent();
+    if(DroneCore && Part==DroneCore){
+        Sparks(At,Amber,12);
+        if(Freight.hit(Shot.Damage)){
+            PreserveDye(DroneCore);
+            DroneCore->SetVisibility(false,true);
+            DroneCore->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            DroneFlash=2;
+            Dash=0; Rhythm.surge=5;
+            HP=FMath::Min(100.f,HP+20);
+            Tone(155,.48f,.64f,.35f);
+            for(auto& Unit:Enemies){
+                if(Unit.Retired || Unit.Gang==Turf.ally || V::Dist(Unit.Pos,At)>1250) continue;
+                Beam(At,Unit.Pos+V(0,0,110),Amber,6);
+                Unit.Stun=2.2f;
+            }
+        }
+        return;
+    }
     for(int I=0;I<Lamps.Num();I++) if(Lamps[I].Lens && Lamps[I].Lens==Part){ SwitchOff(I); return; }
     if(const int* Region=HullParts.Find(Part)){
         DamageTank(Shot.Damage,*Region);
@@ -1492,7 +1620,12 @@ void AFoundryRunner::Impact(FClubShot& Shot,const FHitResult& H){
         if(Shot.Blade && !B.Retired){ HP=FMath::Min(100.f,HP+3); Dash=0; }
         if(Shot.Blade || Head || Flash<=0) MeatImpact(B,At,Force,Shot.Blade || Head);
         if(Shot.Blade) Force=Eyes->GetRightVector()*510+Force+V(0,0,235);
-        B.Knock=Force*.48;
+        if(Head) HeadPing=.27f;
+        if(W==Night::Breach && Flash<=0){
+            HitStop=.045f; Pulse=.12f;
+            Tone(91,.17f,.54f,.52f);
+        }
+        B.Knock=Force*(W==Night::Breach?1.18:.48);
         B.Stun=W==Night::Breach?.27f:.065f;
         if(W==Night::Frost) B.Freeze=B.Kind==2?.43f:1.55f;
         if(W==Night::Reaper && HP>0) HP=FMath::Min(100.f,HP+6);
@@ -1696,6 +1829,7 @@ void AFoundryRunner::Report(int Slot){
     int Count=int(Duration*24000);
     TArray<int16> Samples;
     Samples.Reserve(Count);
+    const float RoomTap=GetActorLocation().X<2100?.000007f:.000003f;
     float Phase=0, Low=0;
     FRandomStream Noise(731+Note+Slot);
     for(int J=0;J<Count;J++){
@@ -1708,7 +1842,19 @@ void AFoundryRunner::Report(int Slot){
         float Signal=Gun.speed==0?.58f*FMath::Sin(Phase)+.19f*FMath::Sin(Phase*2.013f):
             Low*1.35f+.59f*FMath::Sin(Phase)+.22f*N;
         if(Slot==Night::Inferno) Signal=Low*1.8f+N*.16f;
+        // Body, early reflections, and action cycling stay in a single voice.
+        float BodyThump=FMath::Sin(2*PI*(57*T+.78f*(1-FMath::Exp(-51*T))))*FMath::Exp(-14*T);
+        float DelaySec=T-(Slot==Night::Breach?.21f:.081f);
+        float Slide=DelaySec>0?N*FMath::Exp(-115*DelaySec):0;
+        if(Slot==Night::Breach) Signal=Low*2.15f+.32f*N+.34f*FMath::Sin(Phase*.62f);
+        if(Slot==Night::Kinetic) Signal=.58f*FMath::Sin(Phase*1.18f)+Low*.87f+.14f*N;
+        if(Gun.speed>0 && Slot!=Night::Inferno){
+            Signal+=BodyThump*Gun.kick*.95f;
+            Tail+=Slide*(Slot==Night::Breach?.86f:.37f);
+        }
         float Value=(Signal*Envelope*Envelope+Click*.8f+Tail)*(.65f+Gun.kick*.6f);
+        if(J>1512) Value+=Samples[J-1512]*RoomTap;
+        Value=Value*1.16f/(1+.38f*FMath::Abs(Value));
         Samples.Add(int16(FMath::Clamp(Value,-1.f,1.f)*29000));
     }
     W->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Count*2);
@@ -1757,7 +1903,18 @@ void AFoundryRunner::Fire(){
         float Life=I==Night::Inferno?.57f:I==Night::Frag?1.32f:2.6f;
         Shots.Add({Tip,Dir*Def.speed,Life,Def.gravity,Def.damage,I,Orb,0,Dye});
     }
+    GunTime=0;
     Kick=Def.kick;
+    if(I==Night::Breach || I==Night::Sidearm || I==Night::Reaper || I==Night::Cyclone){
+        for(int J:{-1,1}){
+            V Jet=Fwd*22+Eyes->GetRightVector()*J*13+V::UpVector*7;
+            Beam(Tip,Tip+Jet*Kick,Amber,3);
+        }
+        V Eject=Grip->GetComponentLocation()+Grip->GetForwardVector()*31;
+        V Flip=Eyes->GetRightVector()*285+V::UpVector*158-Fwd*55;
+        auto* Brass=Piece(Stage->GetRootComponent(),Eject,V(4,1.8,1.8),0xDEA558,1,false,FRotator(23,45,19));
+        Shots.Add({Eject,Flip,.46f,1120,0,Fleck,Brass});
+    }
     Recoil=FMath::Min(2.4f,Recoil+Kick*Kick*(Aim>.5f?.7f:1.55f));
     if(I!=Night::Inferno) Beam(Tip,Tip+Fwd*(9+Kick*41),Def.color,4+Kick*8);
     Report(I);
@@ -1934,6 +2091,7 @@ void AFoundryRunner::Tick(float DeltaSeconds){
     }
     if(!Started && Press(EKeys::Enter)) { Started=true; Delay=1; }
     if(!Started) return;
+    ClubLife(Dt);
     if(City){
         if(Press(EKeys::T) && Turf.tune()) Tone(420+Turf.ally*140,.21f,.4f);
         StreetTick(Dt,Press(EKeys::Z));
@@ -1987,12 +2145,16 @@ void AFoundryRunner::Tick(float DeltaSeconds){
     Kick=FMath::Max(0.f,Kick-5*Dt);
     Shred(Dt,Held(EKeys::V));
     Aim=FMath::FInterpTo(Aim,!Cutting && Held(Controls[AimKey])&&Load.reload<=0?1:0,Dt,17);
-    Eyes->SetFieldOfView(94-(Load.slot==Night::Needle?56:26)*Aim+Kick*2+Pulse*14+(Rhythm.surge>0?4:0));
-    float Reload=Load.reload>0?FMath::Sin(PI*Load.reload/Night::Arsenal[Load.slot].reload):0;
-    Grip->SetRelativeLocation(V(12-Kick*6,18*(1-Aim),-16-(Cutting?45:0)+7*Aim-Reload*17+(1-Aim)*FMath::Sin(Clock*12)*Axis.Size()*.72));
-    Grip->SetRelativeRotation(FRotator(9*Kick-Reload*30,0,Reload*29));
+    GunTime+=Dt;
+    HeadPing=FMath::Max(0.f,HeadPing-Dt);
     if(!Cutting && !SuppressShot && (Load.slot==Night::Sidearm?Press(Controls[FireKey]):Held(Controls[FireKey]))) Fire();
-    Muzzle->SetIntensity(Black[Night::Sector(GetActorLocation().X)]?0.f:22000*Kick*Kick);
+    const float Snap=Kick*FMath::Exp(-16.f*GunTime);
+    const float ReturnKick=Kick*FMath::Sin(42.f*GunTime);
+    Eyes->SetFieldOfView(94-(Load.slot==Night::Needle?56:26)*Aim+Snap*3.5f+Pulse*14+(Rhythm.surge>0?4:0));
+    float Reload=Load.reload>0?FMath::Sin(PI*Load.reload/Night::Arsenal[Load.slot].reload):0;
+    Grip->SetRelativeLocation(V(12-Kick*4-Snap*5,18*(1-Aim)+ReturnKick*.9,-16+Snap*1.1-(Cutting?45:0)+7*Aim-Reload*17+(1-Aim)*FMath::Sin(Clock*12)*Axis.Size()*.72));
+    Grip->SetRelativeRotation(FRotator(5*Kick+Snap*5-Reload*30,ReturnKick*.8,Reload*29-ReturnKick*4));
+    Muzzle->SetIntensity(Black[Night::Sector(GetActorLocation().X)]?0.f:44000*Snap*Snap);
     float CombatDt=HitStop>0?Dt*.18f:Dt;
     StepTank(CombatDt);
     StepShots(CombatDt);
@@ -2136,11 +2298,20 @@ void AFoundryHud::DrawHUD(){
             break;
         }
     }
-    if(P->KillFlash>0) Text(TEXT("KILL  +"),.47,.56,Rose,.97);
+    if(P->HeadPing>0) Text(TEXT("HEADSHOT"),.459,.565,Amber,1.02);
+    else if(P->KillFlash>0) Text(TEXT("KILL  +"),.47,.56,Rose,.97);
+    if(P->RushAlert>0) Text(TEXT("ROHAM   /   KITÉRÉS"),.407,.389,Amber,1.01);
+    if(P->ScopeAlert>0){
+        Text(TEXT("MESTERLÖVÉSZ"),.437,.427,Lilac,.92);
+        DrawRect(Tint(Lilac),W*.42,H*.46,W*.16*P->ScopeAlert,4*S);
+    }
+    if(P->DroneFlash>0) Text(TEXT("EMP    /    OVERDRIVE"),.357,.213,Amber,1.02);
+    else if(P->City && Loc.X<1700 && P->Freight.downtime<=0 && P->Wave<=1)
+        Text(TEXT("LŐDD A DRÓN NARANCSSÁRGA MAGJÁT"),.33,.217,Amber,.82);
     Text(P->Load.reload>0?TEXT("RELOAD"):FString::FromInt(P->Load.rounds[P->Load.slot]),.74,.91,Aqua,1.52);
     DrawRect(Tint(Aqua),W*.5f-1.5f*S,H*.5f-1.5f*S,3*S,3*S);
     if(P->Flash>0) for(int X:{-1,1}) for(int Y:{-1,1})
-        DrawLine(W*.5f+X*7*S,H*.5f+Y*7*S,W*.5f+X*15*S,H*.5f+Y*15*S,Tint(P->KillFlash>0?Rose:Amber),2*S);
+        DrawLine(W*.5f+X*7*S,H*.5f+Y*7*S,W*.5f+X*15*S,H*.5f+Y*15*S,Tint(P->HeadPing>0?0xFFFFFF:P->KillFlash>0?Rose:Amber),(P->HeadPing>0?4:2)*S);
     for(int I:{-1,1}){
         float Gap=(8+P->Kick*13-3*P->Aim)*S;
         auto Col=Tint(P->Flash>0?Rose:0xFFFFFF);

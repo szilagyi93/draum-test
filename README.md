@@ -2,6 +2,13 @@
 
 Windowsos Unreal Engine 5.6 FPS-prototípus. Az új projekt az Overkill mappában van. A korábbi Godot-verzió a plasma-native ágon maradt. Qwen és WSL nélkül induló változatnak készült.
 
+## VOLT 09 – első tűzharc
+
+* Szabad játékban figyeld a pult fölötti futárdrónt. Két közvetlen találat vagy egy legalább 65 sebzésű lövedék kiüti a narancssárga magot. A jutalom legfeljebb 20 HP, azonnali kitérés és 5 másodperc túlhajtás. A 12,5 méteren belüli ellenfelek 2,2 másodpercre elkábulnak. A drón 18 másodperc múlva tér vissza.
+* A lila optikás mesterlövész célzása nagyjából egy másodpercig tart. Az utolsó harmadban már nem követi a mozgásod. Lépj oldalra, keress fedezéket vagy szakítsd meg találattal a célzását.
+* A közelharcos borostyánszínű jelzés után egyenes vonalban rohamoz. Oldalra kitérve a roham végén rövid ideig védtelenül találod.
+* A lövés képkockáján indul a fegyver hátramozdulása. A sörétes erősebben hátralöki a célpontot. A fejlövést vastag fehér találatjel és külön felirat mutatja.
+
 ## Bandák – szabad játék
 
 Az Enter alapból a bandaháborút indítja. A címképernyőn az F2 vagy a mód nevére kattintás visszavált az öthullámos arénára. Újrakezdéskor ismét a szabad játék az alapbeállítás.

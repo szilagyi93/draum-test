@@ -287,4 +287,38 @@ struct Mortar {
         return true;
     }
 };
+
+struct Windup {
+    float remaining=0, rest=0;
+    bool step(float dt,bool ready,bool charge){
+        rest=std::max(0.f,rest-dt);
+        if(!ready){
+            if(remaining>0) rest=.85f;
+            remaining=0;
+            return false;
+        }
+        if(rest>0) return false;
+        if(remaining<=0){ remaining=charge?.47f:1.04f; return false; }
+        remaining=std::max(0.f,remaining-dt);
+        if(remaining>0) return false;
+        rest=charge?3.2f:2.8f;
+        return true;
+    }
+};
+struct Courier {
+    float downtime=0;
+    int armour=2;
+    bool hit(float damage){
+        if(downtime>0 || damage<=0) return false;
+        armour-=damage>=65?2:1;
+        if(armour>0) return false;
+        downtime=18;
+        return true;
+    }
+    void tick(float dt){
+        if(downtime<=0) return;
+        downtime=std::max(0.f,downtime-dt);
+        if(downtime==0) armour=2;
+    }
+};
 }

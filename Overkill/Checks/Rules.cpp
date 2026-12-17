@@ -140,5 +140,18 @@ int main() {
     assert(mortar.lock() && !mortar.lock());
     assert(!mortar.tick(1,false) && mortar.tick(.7f,false));
     assert(!mortar.tick(3,true) && !mortar.lock());
+    Night::Windup scope, rush;
+    assert(!scope.step(.01f,true,false));
+    assert(!scope.step(.8f,true,false) && !scope.step(.3f,false,false));
+    assert(scope.remaining==0 && scope.rest>0);
+    assert(!scope.step(1,true,false) && scope.step(1.05f,true,false));
+    assert(!scope.step(.5f,true,false) && scope.remaining==0);
+    assert(!rush.step(.01f,true,true) && rush.step(.48f,true,true));
+    Night::Courier drone;
+    assert(!drone.hit(36) && drone.hit(36) && !drone.hit(100));
+    drone.tick(17);
+    assert(!drone.hit(100));
+    drone.tick(1);
+    assert(drone.armour==2 && drone.hit(65));
     puts("OVERKILL_RULES_OK");
 }
